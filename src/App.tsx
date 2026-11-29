@@ -2,12 +2,13 @@ import {useEffect,useMemo,useRef,useState} from 'react';
 import {ArrowLeft,ChevronDown,ChevronRight,Download,FileSpreadsheet,FolderOpen,Plus,Search,Save,UserRound, X, AlertTriangle, GitBranch, Pencil, Trash2} from 'lucide-react';
 import {parseWorkbook,makeWorkbook} from './excel';
 import type {WorkItem,Update,Person,WorkbookData} from './types';
+import { normalizeSeq } from './utils';
 
 const empty:WorkbookData={items:[],updates:[],people:[],headers:[],extraHeaders:[],projectName:'Spektrumfrågor'};
 const val=(s:string)=>s||'—';
 const priorityClass=(p:string)=>{const v=p.toLocaleLowerCase('sv');return v.includes('kritisk')?'critical':v.includes('hög')?'high':v.includes('medel')?'medium':v.includes('låg')?'low':v.includes('vilande')?'dormant':'';};
 function App(){
- const [data,setData]=useState<WorkbookData>(empty),[fileName,setFileName]=useState('spektrumf_omstrukturerad.xlsx');
+ const [data,setData]=useState<WorkbookData>(empty),[fileName,setFileName]=useState('example.xlsx');
  const [projectName,setProjectName]=useState('Spektrumfrågor'),[closePrompt,setClosePrompt]=useState(false),[projectPrompt,setProjectPrompt]=useState(false),[newProjectName,setNewProjectName]=useState('');
  const [fieldPrompt,setFieldPrompt]=useState(false),[newFieldName,setNewFieldName]=useState('');
  const [loaded,setLoaded]=useState(false),[error,setError]=useState(''),[query,setQuery]=useState('');
@@ -17,7 +18,7 @@ function App(){
  const [editingComment,setEditingComment]=useState<Update|null>(null),[commentDraft,setCommentDraft]=useState<Update|null>(null);
  const [collapsed,setCollapsed]=useState<Set<string>>(new Set()),[dirty,setDirty]=useState(false);
  const inputRef=useRef<HTMLInputElement>(null);
- useEffect(()=>{fetch('/spektrumf_omstrukturerad.xlsx').then(r=>r.arrayBuffer()).then(b=>{const d=parseWorkbook(b);setData(d);setProjectName(d.projectName||'Spektrumfrågor');setLoaded(true);}).catch(()=>setError('Kunde inte läsa exempelarbetsboken. Använd Öppna Excel för att välja en fil.'));},[]);
+ useEffect(()=>{fetch('/example.xlsx').then(r=>r.arrayBuffer()).then(b=>{const d=parseWorkbook(b);setData(d);setProjectName(d.projectName||'Spektrumfrågor');setLoaded(true);}).catch(()=>setError('Kunde inte läsa exempelarbetsboken. Använd Öppna Excel för att välja en fil.'));},[]);
  const itemMap=useMemo(()=>new Map(data.items.map(i=>[i.seq,i])),[data.items]);
  const children=useMemo(()=>{const m=new Map<string,WorkItem[]>();data.items.forEach(i=>{const k=i.parent||'';m.set(k,[...(m.get(k)||[]),i]);});return m;},[data.items]);
  const roots=children.get('')||[];
@@ -30,7 +31,59 @@ function App(){
  const closeProject=()=>{setData(empty);setFileName('');setProjectName('');setLoaded(false);setDirty(false);setSelected(null);setQuery('');setMode('tree');setError('');setClosePrompt(false);};
  const requestCloseProject=()=>{if(!loaded)return;if(dirty)setClosePrompt(true);else closeProject();};
  const createProject=()=>{const name=newProjectName.trim();if(!name)return;setData({...empty,projectName:name,headers:['Sekvensnummer','Förälders sekvensnummer','Sakfråga','Beskrivning','Kommentar','Prio','Status','Sakområde','Huvudansvarig','Delansvariga','Värdeintervall','Ståndpunkt/inriktning','Ansvariga grupper','Taggar','Relaterat sekvensnummer']});setProjectName(name);setFileName(name.replace(/[^a-z0-9åäö_-]+/gi,'_')+'.xlsx');setLoaded(true);setDirty(true);setSelected(null);setQuery('');setMode('tree');setCollapsed(new Set());setError('');setProjectPrompt(false);setNewProjectName('');};
- const updateItem=(item:WorkItem)=>{const fields={...item.fields};const sync=(needle:string,value:string)=>{const h=data.headers.find(x=>x.toLocaleLowerCase('sv').replace(/[^a-zåäö0-9]/g,'')===needle.replace(/[^a-zåäö0-9]/g,''));if(h)fields[h]=value;};sync('sekvensnummer',item.seq);sync('förälders sekvensnummer',item.parent);sync('sakfråga',item.title);sync('beskrivning sakfråga',item.description);sync('prio',item.priority);sync('status',item.status);sync('sakområde',item.area);sync('huvudansvarig',item.owner);sync('delansvariga',item.deputyOwners);sync('taggar',item.tags);sync('relaterat sekvensnummer',item.relatedSeq);sync('kommentar',item.comment);const saved={...item,fields};setData(d=>({...d,items:d.items.some(x=>x.seq===saved.seq)?d.items.map(x=>x.seq===saved.seq?saved:x):[...d.items,saved]}));setDirty(true);setSelected(saved.seq);setEdit(false);setDraft(null);};
+ const updateItem = (item: WorkItem) => {
+   const oldSeq = data.items.find(x => x.seq === item.seq)?.seq ?? item.seq;
+   const newSeq = normalizeSeq(item.seq);
+   if (!newSeq) {
+     setError('Sekvensnummer måste innehålla ett heltal.');
+     return;
+   }
+   // Kontrollera unikhet mot alla andra poster
+   if (data.items.some(x => x.seq !== oldSeq && normalizeSeq(x.seq) === newSeq)) {
+     setError(`Sekvensnummer ${newSeq} används redan.`);
+     return;
+   }
+   const seqChanged = newSeq !== oldSeq;
+   const fields = { ...item.fields };
+   const sync = (needle: string, value: string) => {
+     const h = data.headers.find(x => x.toLocaleLowerCase('sv').replace(/[^a-zåäö0-9]/g, '') === needle.replace(/[^a-zåäö0-9]/g, ''));
+     if (h) fields[h] = value;
+   };
+     sync('sekvensnummer', newSeq);
+     sync('förälders sekvensnummer', item.parent);
+     sync('sakfråga', item.title);
+     sync('beskrivning sakfråga', item.description);
+     sync('prio', item.priority);
+     sync('status', item.status);
+     sync('sakområde', item.area);
+     sync('huvudansvarig', item.owner);
+     sync('delansvariga', item.deputyOwners);
+     sync('taggar', item.tags);
+     sync('relaterat sekvensnummer', item.relatedSeq);
+     sync('kommentar', item.comment);
+     const saved = { ...item, seq: newSeq, fields };
+
+     setData(d => {
+       let items = d.items.some(x => x.seq === oldSeq)
+       ? d.items.map(x => x.seq === oldSeq ? saved : x)
+       : [...d.items, saved];
+       let updates = d.updates;
+       if (seqChanged) {
+         // Uppdatera barnens parent
+         items = items.map(x => x.parent === oldSeq ? { ...x, parent: newSeq, fields: { ...x.fields, ...(Object.fromEntries(Object.entries(x.fields).filter(([k]) => k.toLocaleLowerCase('sv').includes('förälders sekvensnummer')).map(([k]) => [k, newSeq]))) } } : x);
+         // Uppdatera relaterade sekvensnummer som pekar på det gamla numret
+         items = items.map(x => x.relatedSeq === oldSeq ? { ...x, relatedSeq: newSeq } : x);
+         // Uppdatera uppdateringarnas seq
+         updates = updates.map(u => u.seq === oldSeq ? { ...u, seq: newSeq } : u);
+       }
+       return { ...d, items, updates };
+     });
+     setDirty(true);
+     setSelected(newSeq);
+     setEdit(false);
+     setDraft(null);
+     setError('');
+ };
  const addUpdate=()=>{if(!selected||!updateText.trim())return;setData(d=>({...d,updates:[...d.updates,{seq:selected,date:updateDate,type:updateType,information:updateText.trim(),author:updateAuthor,id:`new-${Date.now()}`}]}));setDirty(true);setAddingUpdate(false);setUpdateText('');};
  const saveComment=()=>{if(!commentDraft||!commentDraft.information.trim())return;setData(d=>({...d,updates:d.updates.map(u=>u.id===commentDraft.id?{...commentDraft,information:commentDraft.information.trim()}:u)}));setDirty(true);setEditingComment(null);setCommentDraft(null);};
  const deleteComment=(u:Update)=>{if(!window.confirm('Ta bort kommentaren? Åtgärden kan inte ångras.'))return;setData(d=>({...d,updates:d.updates.filter(x=>x.id!==u.id)}));setDirty(true);};
@@ -46,7 +99,25 @@ function App(){
    setSelected(null);setEdit(false);setDraft(null);setAddingUpdate(false);setDirty(true);
  };
  const addCustomField=()=>{const name=newFieldName.trim();if(!name)return;if(data.headers.some(h=>h.toLocaleLowerCase('sv')===name.toLocaleLowerCase('sv'))){setError(`Fältet ”${name}” finns redan.`);return;}setData(d=>({...d,headers:[...d.headers,name],extraHeaders:[...d.extraHeaders,name],items:d.items.map(i=>({...i,fields:{...i.fields,[name]:''}}))}));setDraft(d=>d?{...d,fields:{...d.fields,[name]:''}}:d);setDirty(true);setFieldPrompt(false);setNewFieldName('');setError('');};
- const newItem=()=>{const seq=String(Math.max(0,...data.items.map(i=>Number(i.seq)).filter(Number.isFinite))+1);const item:WorkItem={seq,parent:'',title:'Ny sakfråga',description:'',priority:'Medel',status:'Ej påbörjad',area:'',owner:'',deputyOwners:'',tags:'',comment:'',relatedSeq:'',fields:Object.fromEntries(data.headers.map(h=>[h,'']))};setData(d=>({...d,items:[...d.items,item]}));setDraft(item);setSelected(seq);setEdit(true);setDirty(true);};
+ const newItem = () => {
+   const used = new Set(data.items.map(i => normalizeSeq(i.seq)).filter(Boolean));
+   let candidate = 1;
+   while (used.has(String(candidate))) candidate++;
+   const seq = String(candidate);
+   const item: WorkItem = {
+     seq, parent: '', title: 'Ny sakfråga', description: '', priority: 'Medel',
+     status: 'Ej påbörjad', area: '', owner: '', deputyOwners: '', tags: '',
+     comment: '', relatedSeq: '',
+     fields: Object.fromEntries(data.headers.map(h => [h, '']))
+   };
+   const seqHeader = data.headers.find(h => h.toLocaleLowerCase('sv').includes('sekvensnummer'));
+   if (seqHeader) item.fields[seqHeader] = seq;
+   setData(d => ({ ...d, items: [...d.items, item] }));
+   setDraft(item);
+   setSelected(seq);
+   setEdit(true);
+   setDirty(true);
+ };
  const toggle=(seq:string)=>setCollapsed(s=>{const n=new Set(s);n.has(seq)?n.delete(seq):n.add(seq);return n;});
  const back=()=>{if(edit){setEdit(false);setDraft(null);return;}setSelected(null);if(mode==='search')setQuery('');setMode('tree');};
  const beginEdit=(item:WorkItem)=>{setDraft({...item});setEdit(true);};
@@ -56,11 +127,11 @@ function App(){
    <span className="card-meta"><span className={`priority-dot ${priorityClass(item.priority)}`}/><span>{item.seq}</span>{item.status&&<span className="status">{item.status}</span>}</span>
    {small&&<span className="search-snippet">{item.area} · {item.owner}</span>}
   </button>;
- const renderTree=(node:WorkItem,depth:number,visited:Set<string>):React.ReactNode=>{
-   if(visited.has(node.seq))return <div className="tree-error">Cirkulär relation: {node.seq}</div>;
-   const next=new Set(visited);next.add(node.seq);const kids=children.get(node.seq)||[];
-   return <div className="tree-node" key={node.seq}><div className="tree-node-row"><div className="node-with-toggle">{kids.length>0?<button className="tiny-toggle" onClick={()=>toggle(node.seq)} aria-label="Visa/dölj barn">{collapsed.has(node.seq)?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</button>:<span className="toggle-spacer"/>}{card(node)}</div>{kids.length>0&&!collapsed.has(node.seq)&&<div className="children">{kids.map(k=>renderTree(k,depth+1,next))}</div>}</div></div>;
- };
+  const renderTree=(node:WorkItem,depth:number,visited:Set<string>):React.ReactNode=>{
+    if(visited.has(node.seq))return <div className="tree-error">Cirkulär relation: {node.seq}</div>;
+    const next=new Set(visited);next.add(node.seq);const kids=children.get(node.seq)||[];
+    return <div className="tree-node" key={node.seq}><div className="tree-node-row"><div className="node-with-toggle">{kids.length>0?<button className="tiny-toggle" onClick={()=>toggle(node.seq)} aria-label="Visa/dölj barn">{collapsed.has(node.seq)?<ChevronRight size={14}/>:<ChevronDown size={14}/>}</button>:<span className="toggle-spacer"/>}{card(node)}</div>{kids.length>0&&!collapsed.has(node.seq)&&<div className="children">{kids.map(k=>renderTree(k,depth+1,next))}</div>}</div></div>;
+  };
  const renderExpanded=(node:WorkItem,visited=new Set<string>()):React.ReactNode=>{if(visited.has(node.seq))return null;const next=new Set(visited);next.add(node.seq);return <div className="expanded-node" key={node.seq}><div className="expanded-node-card">{card(node,true)}<div className="expanded-node-info">{Object.entries(node.fields).filter(([k,v])=>k&&v&&!k.toLocaleLowerCase('sv').includes('relater')).map(([k,v]:[string,string])=><div key={k}><b>{k}</b><span>{v}</span></div>)}{node.tags&&<div><b>Taggar</b><span>{node.tags}</span></div>}</div></div>{(children.get(node.seq)||[]).length>0&&<div className="expanded-children">{(children.get(node.seq)||[]).map(c=>renderExpanded(c,next))}</div>}</div>;};
  const selectedItem=selected?itemMap.get(selected):undefined;
  const frequencyHeader=data.headers.find(h=>h.toLocaleLowerCase('sv').includes('värdeintervall'))||'Värdeintervall';

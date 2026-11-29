@@ -1,5 +1,6 @@
 import * as XLSX from 'xlsx';
 import type { WorkItem, Update, Person, WorkbookData } from './types';
+import { normalizeSeq } from './utils';
 
 const MAIN = 'Träd projektet';
 const UPDATES = 'Uppdateringar eller Kommentarer';
@@ -46,22 +47,61 @@ export function parseWorkbook(buffer:ArrayBuffer): WorkbookData {
   const tagsI = find(headers,'taggar');
   const commentI = find(headers,'kommentar');
   const relatedI = find(headers,'relaterat sekvensnummer','relaterad sakfråga');
-  const items:WorkItem[] = matrix.slice(1).filter(r=>cell(r,seqI)).map(r=>{
+  const rawItems:WorkItem[] = matrix.slice(1).filter(r=>cell(r,seqI)).map(r=>{
     const fields:Record<string,string>={};
     headers.forEach((h,i)=>{if(h) fields[h]=clean(r[i]);});
     return {seq:cell(r,seqI),parent:cell(r,parentI),title:cell(r,titleI)||`Sakfråga ${cell(r,seqI)}`,description:cell(r,descI),priority:cell(r,prioI)||'Medel',status:cell(r,statusI),area:cell(r,areaI),owner:cell(r,ownerI),deputyOwners:cell(r,deputyI),tags:cell(r,tagsI),comment:cell(r,commentI),relatedSeq:cell(r,relatedI),fields};
   });
-  const us = wb.Sheets[UPDATES];
-  const um = us ? XLSX.utils.sheet_to_json<unknown[]>(us,{header:1,defval:''}) : [];
-  const uh = (um[0]||[]).map(clean);
-  const uSeq=find(uh,'sek.nr','sekvensnummer'), uDate=find(uh,'datum'), uInfo=find(uh,'information'), uType=find(uh,'typ'), uAuthor=find(uh,'författare');
-  const updates:Update[] = um.slice(1).filter(r=>cell(r,uSeq)&&cell(r,uInfo)).map((r,i)=>({seq:cell(r,uSeq),date:cell(r,uDate),type:cell(r,uType)||'Uppdatering',information:cell(r,uInfo),author:cell(r,uAuthor),id:`u${i+1}`}));
-  const ps=wb.Sheets[PEOPLE];
-  const pm=ps?XLSX.utils.sheet_to_json<unknown[]>(ps,{header:1,defval:''}):[];
-  const ph=(pm[0]||[]).map(clean);
-  const pName=find(ph,'huvudansvarig','namn'),pArea=find(ph,'område'),pEmail=find(ph,'e-post','email');
-  const people:Person[]=pm.slice(1).filter(r=>cell(r,pName)).map(r=>({name:cell(r,pName),area:cell(r,pArea),email:cell(r,pEmail)}));
-  return {items,updates,people,headers,extraHeaders:headers,projectName};
+
+  // Normalisera sekvensnummer till första heltalet, säkerställ unikhet och mappa om relationer.
+  const seqHeader = headers.find(h => key(h) === 'sekvensnummer');
+  const parentHeader = headers.find(h => key(h).includes('förälderssekvensnummer'));
+  const relatedHeader = headers.find(h => key(h).includes('relateratsekvensnummer') || key(h).includes('relateradsakfråga'));
+  const used = new Set<string>();
+  const seqMap = new Map<string, string>();
+  const items: WorkItem[] = rawItems.map(item => {
+    let seq = normalizeSeq(item.seq);
+    if (!seq) {
+      let candidate = 1;
+      while (used.has(String(candidate))) candidate++;
+      seq = String(candidate);
+    }
+    if (used.has(seq)) {
+      let candidate = parseInt(seq, 10) + 1;
+      while (used.has(String(candidate))) candidate++;
+      seq = String(candidate);
+    }
+    used.add(seq);
+    if (item.seq && !seqMap.has(item.seq)) seqMap.set(item.seq, seq);
+    return { ...item, seq };
+  });
+  // Mappa om parent och relatedSeq mot de nya sekvensnumren (fallback: normalisera).
+  const remap = (value: string) => {
+    if (!value) return '';
+    return seqMap.get(value) ?? normalizeSeq(value);
+  };
+  items.forEach(item => {
+    item.parent = remap(item.parent);
+    item.relatedSeq = remap(item.relatedSeq);
+    if (seqHeader && item.fields) item.fields[seqHeader] = item.seq;
+    if (parentHeader && item.fields) item.fields[parentHeader] = item.parent;
+    if (relatedHeader && item.fields) item.fields[relatedHeader] = item.relatedSeq;
+  });
+
+    const us = wb.Sheets[UPDATES];
+    const um = us ? XLSX.utils.sheet_to_json<unknown[]>(us,{header:1,defval:''}) : [];
+    const uh = (um[0]||[]).map(clean);
+    const uSeq=find(uh,'sek.nr','sekvensnummer'), uDate=find(uh,'datum'), uInfo=find(uh,'information'), uType=find(uh,'typ'), uAuthor=find(uh,'författare');
+    const updates:Update[] = um.slice(1).filter(r=>cell(r,uSeq)&&cell(r,uInfo)).map((r,i)=>{
+      const rawSeq = cell(r,uSeq);
+      return {seq: remap(rawSeq), date:cell(r,uDate), type:cell(r,uType)||'Uppdatering', information:cell(r,uInfo), author:cell(r,uAuthor), id:`u${i+1}`};
+    });
+    const ps=wb.Sheets[PEOPLE];
+    const pm=ps?XLSX.utils.sheet_to_json<unknown[]>(ps,{header:1,defval:''}):[];
+    const ph=(pm[0]||[]).map(clean);
+    const pName=find(ph,'huvudansvarig','namn'),pArea=find(ph,'område'),pEmail=find(ph,'e-post','email');
+    const people:Person[]=pm.slice(1).filter(r=>cell(r,pName)).map(r=>({name:cell(r,pName),area:cell(r,pArea),email:cell(r,pEmail)}));
+    return {items,updates,people,headers,extraHeaders:headers,projectName};
 }
 
 export function makeWorkbook(data:WorkbookData):ArrayBuffer {
