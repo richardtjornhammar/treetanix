@@ -1,0 +1,94 @@
+import * as XLSX from 'xlsx';
+import type { WorkItem, Update, Person, WorkbookData } from './types';
+
+const MAIN = 'Träd projektet';
+const UPDATES = 'Uppdateringar eller Kommentarer';
+const PEOPLE = 'Ansvariga';
+const clean = (v:unknown) => v == null ? '' : String(v).trim();
+const key = (v:string) => v.toLocaleLowerCase('sv').replace(/[^a-zåäö0-9]/g,'');
+const find = (h:string[], ...terms:string[]) => h.findIndex(x => terms.some(t => key(x).includes(key(t))));
+const findExact = (h:string[], term:string) => h.findIndex(x => key(x) === key(term));
+const cell = (row:unknown[], i:number) => i >= 0 ? clean(row[i]) : '';
+
+const renameHeader = (header:string) => {
+  const h=key(header);
+  if (h.includes('huvudansvarig') && h.includes('pts')) return 'Huvudansvarig';
+  if (h.includes('svensk') && h.includes('ståndpunkt') && h.includes('inriktning')) return 'Ståndpunkt/inriktning';
+  if (h.includes('sakfråga') && h.includes('wi')) return 'Sakfråga';
+  if (h.includes('cept') && h.includes('wi') && h.includes('ansvarig')) return 'Ansvariga grupper';
+  if (h.includes('frekvensband')) return 'Värdeintervall';
+  return header;
+};
+
+export function parseWorkbook(buffer:ArrayBuffer): WorkbookData {
+  const wb = XLSX.read(buffer, {type:'array', cellDates:true});
+  const projectName = wb.SheetNames[0] || MAIN;
+  const main = wb.Sheets[projectName];
+  if (!main) throw new Error('Arbetsboken saknar ett första blad med projektdata.');
+  const matrix = XLSX.utils.sheet_to_json<unknown[]>(main,{header:1,defval:''});
+  const headers = (matrix[0] || []).map(v=>renameHeader(clean(v).trim()));
+  // En separat generell beskrivningskolumn blir Kommentar när arbetsboken redan har en sakfrågebeskrivning.
+  const specificDescription=headers.findIndex(h=>key(h)==='beskrivningsakfråga');
+  const genericDescriptions=headers.map((h,i)=>key(h)==='beskrivning'?i:-1).filter(i=>i>=0);
+  const secondDescriptionIndex=specificDescription>=0?genericDescriptions[0]:genericDescriptions[1];
+  if(secondDescriptionIndex!==undefined && !headers.some((h,i)=>i!==secondDescriptionIndex&&key(h)==='kommentar')) headers[secondDescriptionIndex]='Kommentar';
+  const seqI = find(headers,'sekvensnummer');
+  const parentI = find(headers,'förälders sekvensnummer');
+  const titleI = findExact(headers,'sakfråga');
+  const descI = findExact(headers,'beskrivning sakfråga')>=0?findExact(headers,'beskrivning sakfråga'):findExact(headers,'beskrivning');
+  const prioI = find(headers,'prio');
+  const statusI = find(headers,'status');
+  const areaI = find(headers,'sakområde');
+  const ownerI = find(headers,'huvudansvarig');
+  const deputyI = find(headers,'delansvariga');
+  const tagsI = find(headers,'taggar');
+  const commentI = find(headers,'kommentar');
+  const relatedI = find(headers,'relaterat sekvensnummer','relaterad sakfråga');
+  const items:WorkItem[] = matrix.slice(1).filter(r=>cell(r,seqI)).map(r=>{
+    const fields:Record<string,string>={};
+    headers.forEach((h,i)=>{if(h) fields[h]=clean(r[i]);});
+    return {seq:cell(r,seqI),parent:cell(r,parentI),title:cell(r,titleI)||`Sakfråga ${cell(r,seqI)}`,description:cell(r,descI),priority:cell(r,prioI)||'Medel',status:cell(r,statusI),area:cell(r,areaI),owner:cell(r,ownerI),deputyOwners:cell(r,deputyI),tags:cell(r,tagsI),comment:cell(r,commentI),relatedSeq:cell(r,relatedI),fields};
+  });
+  const us = wb.Sheets[UPDATES];
+  const um = us ? XLSX.utils.sheet_to_json<unknown[]>(us,{header:1,defval:''}) : [];
+  const uh = (um[0]||[]).map(clean);
+  const uSeq=find(uh,'sek.nr','sekvensnummer'), uDate=find(uh,'datum'), uInfo=find(uh,'information'), uType=find(uh,'typ'), uAuthor=find(uh,'författare');
+  const updates:Update[] = um.slice(1).filter(r=>cell(r,uSeq)&&cell(r,uInfo)).map((r,i)=>({seq:cell(r,uSeq),date:cell(r,uDate),type:cell(r,uType)||'Uppdatering',information:cell(r,uInfo),author:cell(r,uAuthor),id:`u${i+1}`}));
+  const ps=wb.Sheets[PEOPLE];
+  const pm=ps?XLSX.utils.sheet_to_json<unknown[]>(ps,{header:1,defval:''}):[];
+  const ph=(pm[0]||[]).map(clean);
+  const pName=find(ph,'huvudansvarig','namn'),pArea=find(ph,'område'),pEmail=find(ph,'e-post','email');
+  const people:Person[]=pm.slice(1).filter(r=>cell(r,pName)).map(r=>({name:cell(r,pName),area:cell(r,pArea),email:cell(r,pEmail)}));
+  return {items,updates,people,headers,extraHeaders:headers,projectName};
+}
+
+export function makeWorkbook(data:WorkbookData):ArrayBuffer {
+  const wb=XLSX.utils.book_new();
+  const headers=[...data.headers];
+  const ensure=(name:string)=>{if(!headers.some(h=>h.toLocaleLowerCase('sv')===name.toLocaleLowerCase('sv')))headers.push(name);};
+  ensure('Förälders sekvensnummer'); ensure('Kommentar'); ensure('Taggar'); ensure('Delansvariga'); ensure('Relaterat sekvensnummer');
+  const seqI=find(headers,'sekvensnummer'),parentI=find(headers,'förälders sekvensnummer'),titleI=find(headers,'sakfråga'),descI=find(headers,'beskrivning'),prioI=find(headers,'prio'),statusI=find(headers,'status'),areaI=find(headers,'sakområde'),ownerI=find(headers,'huvudansvarig'),deputyI=find(headers,'delansvariga'),tagsI=find(headers,'taggar'),relatedI=find(headers,'relaterat sekvensnummer','relaterad sakfråga');
+  const rows:unknown[][]=[headers];
+  data.items.forEach(item=>{
+    const r=headers.map(h=>item.fields[h]??'');
+    if(seqI>=0)r[seqI]=item.seq;
+    if(parentI>=0)r[parentI]=item.parent;
+    if(titleI>=0)r[titleI]=item.title;
+    if(descI>=0)r[descI]=item.description;
+    if(prioI>=0)r[prioI]=item.priority;
+    if(statusI>=0)r[statusI]=item.status;
+    if(areaI>=0)r[areaI]=item.area;
+    if(ownerI>=0)r[ownerI]=item.owner;
+    if(deputyI>=0)r[deputyI]=item.deputyOwners;
+    if(tagsI>=0)r[tagsI]=item.tags;
+    if(relatedI>=0)r[relatedI]=item.relatedSeq;
+    rows.push(r);
+  });
+  const firstSheetName=(data.projectName||MAIN).slice(0,31) || MAIN;
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(rows),firstSheetName);
+  const urows=[['Sek.nr','Datum','Typ','Information','Författare'],...data.updates.map(u=>[u.seq,u.date,u.type,u.information,u.author])];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(urows),UPDATES);
+  const prows=[['Huvudansvarig','Område','E-post'],...data.people.map(p=>[p.name,p.area,p.email])];
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(prows),PEOPLE);
+  return XLSX.write(wb,{bookType:'xlsx',type:'array'}) as ArrayBuffer;
+}
