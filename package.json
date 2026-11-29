@@ -1,7 +1,7 @@
 {
   "name": "treetanix",
-  "version": "0.8.1",
-  "description": "Hierarkisk projektutforskare för spektrumfrågor – körs lokalt i webbläsaren",
+  "version": "0.9.9",
+  "description": "A hierarchical project management tool",
   "type": "module",
   "license": "Apache-2.0",
   "bin": {
