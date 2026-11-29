@@ -1,0 +1,81 @@
+# Treetanix – Projektutforskaren
+
+En lokal React/TypeScript baserad hierarkisk projektutforskare som läser och skriver Excel-arbetsböcker direkt i webbläsaren – ingen backend, ingen databas, ingen installation av servertjänster.
+
+## Vad är Treetanix?
+
+Treetanix är ett lokalt verktyg för att utforska och redigera hierarkiska projektstrukturer – i första hand spektrumfrågor i Excel-arbetsböcker. Verktyget läser en .xlsx-fil, visar sakfrågor som ett träd baserat på Förälders sekvensnummer, och låter dig redigera sakfrågor och lägga till uppdateringar.
+
+Allt sker i webbläsaren. Ingen data skickas till någon server.
+
+### Funktioner
+
+    * Hierarkiskt träd – föräldrarelationer styr strukturen. Tomt värde = rotnod.
+    * Detaljpanel – visar hela underträdet, uppdateringar och relaterade sakfrågor.
+    * Sökning – omfattar arbetsobjektens fält och uppdateringstext.
+    * Redigering – ändra sakfrågor och lägg till uppdateringar/kommentarer.
+    * Excel-import och -export – öppna en befintlig .xlsx och spara en ny med ändringarna.
+    * Anpassningsbara fält – lägg till projektgemensamma fält som följer med vid export.
+    * Prioritetsgrupper – Kritisk, Hög, Medel, Låg och Vilande med färgmarkering.
+
+### Excelmodell
+
+Tre blad används:
+
+    * 'Projektnamnet' – en rad per sakfråga. Kolumnen Förälders sekvensnummer kopplar barnet till föräldern. Taggar läggs till vid export om den saknas. Projektnamnet tas från första Excel-bladnamnet.
+    * Uppdateringar eller Kommentarer – Sek.nr, Datum, Typ, Information, Författare.
+    * Ansvariga – personlista.
+
+Vid export skrivs de tre bladen om. Excel-formatering, formler och makron bevaras inte.
+Använd därför den exporterade filen som datakälla, inte som en formateringsmässigt
+identisk kopia av originalet.
+
+## Starta lokalt
+
+Kräver Node.js 20 eller senare och npm. Från projektroten kan man skriva:
+```bash
+npm install
+npm run build
+npx treetanix
+```
+Öppna adressen som Vite skriver ut (normalt http://localhost:4173).
+
+Du kan också ange en annan port:
+
+```bash
+PORT=8080 npx treetanix
+```
+Alternativt
+```bash
+npx exec treetanix
+```
+
+## Användning
+
+- Exempelarbetsboken läses automatiskt från `public/`.
+- **Öppna Excel** läser in en annan `.xlsx`-fil.
+- **Spara Excel** laddar ned en ny arbetsbok med ändringarna. Webbläsaren skriver inte direkt över originalfilen.
+- Förälders sekvensnummer styr hierarkin. Tomt värde betyder rotnod.
+- Kort visar titel, sekvensnummer, prioritet och status.
+- Sökningen omfattar arbetsobjektens fält och uppdateringstext.
+- Välj ett kort för att öppna detaljpanelen med hela underträdet och uppdateringar.
+
+## Excelmodell
+
+Tre blad används:
+1. `Spektrumfrågor` – en rad per sakfråga. Kolumnen `Förälders sekvensnummer` kopplar barnet till föräldern. `Taggar` läggs till vid export om den saknas. Titeln till projektet tas från första arbetsbladet.
+2. `Uppdateringar eller Kommentarer` – `Sek.nr`, `Datum`, `Typ`, `Information`, `Författare`.
+3. `Ansvariga` – personlista.
+
+Vid export skrivs de tre bladen om. Excel-formatering, formler och makron bevaras inte. Använd därför prototypens exporterade fil som datakälla, inte som en formateringsmässigt identisk kopia av originalet.
+
+
+## Treetanix-fält och relationer
+
+Vid import normaliseras följande rubriker och exporteras med de generella namnen: `Huvudansvarig PTS` → `Huvudansvarig`, `svensk ståndpunkt/inriktning` → `Ståndpunkt/inriktning`, `sakfråga (WI)` → `Sakfråga`, `CEPT WI ansvariga` → `Ansvariga grupper` och `Frekvensband` → `Värdeintervall`. Fältet `Delansvariga` stöds och läggs till om det saknas.
+
+`Relaterat sekvensnummer` är en separat, icke-hierarkisk relation. Den ritas inte i trädet och används inte i sökning. En sakfråga kan länkas till en annan sakfråga, men inte till sig själv eller en förfader i den egna grenen. När sakfrågan öppnas visas även det relaterade projektträdet i detaljpanelen.
+
+
+## Treetanix - kommande uppdateringar
+- Kommentarer i historiken kan redigeras och tas bort.

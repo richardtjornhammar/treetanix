@@ -1,0 +1,44 @@
+{
+  "name": "treetanix",
+  "version": "0.5.0",
+  "description": "Hierarkisk projektutforskare för spektrumfrågor – körs lokalt i webbläsaren",
+  "type": "module",
+  "license": "Apache-2.0",
+  "bin": {
+    "treetanix": "./bin/treetanix.js"
+  },
+  "files": [
+    "bin/",
+    "dist/"
+  ],
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "prepublishOnly": "npm run build"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "projektutforskare",
+    "hierarki",
+    "spektrum",
+    "excel",
+    "react"
+  ],
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "latest",
+    "react-dom": "latest",
+    "serve": "^14.2.4",
+    "typescript": "latest",
+    "vite": "latest",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  },
+  "devDependencies": {
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
+    "@vitejs/plugin-react": "^6.3.0"
+  }
+}
