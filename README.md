@@ -36,8 +36,19 @@ Kräver Node.js 20 eller senare och npm. Från projektroten kan man skriva:
 ```bash
 npm install
 npm run build
+npm run dev
 ```
-för att köra
+eller
+```
+npm install treetanix
+```
+eller för att installera senaste tillgängliga versionen eller
+```
+npm install treetanix@0.9.9
+```
+för att installera en specifik version från npm.
+
+För att köra exekvera
 ```
 npx treetanix
 ```
