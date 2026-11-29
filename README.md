@@ -72,7 +72,7 @@ Vid export skrivs de tre bladen om. Excel-formatering, formler och makron bevara
 
 ## Treetanix-fält och relationer
 
-Vid import normaliseras följande rubriker och exporteras med de generella namnen: `Huvudansvarig PTS` → `Huvudansvarig`, `svensk ståndpunkt/inriktning` → `Ståndpunkt/inriktning`, `sakfråga (WI)` → `Sakfråga`, `CEPT WI ansvariga` → `Ansvariga grupper` och `Frekvensband` → `Värdeintervall`. Fältet `Delansvariga` stöds och läggs till om det saknas.
+Vid import normaliseras vissa rubriker och exporteras med generella namn
 
 `Relaterat sekvensnummer` är en separat, icke-hierarkisk relation. Den ritas inte i trädet och används inte i sökning. En sakfråga kan länkas till en annan sakfråga, men inte till sig själv eller en förfader i den egna grenen. När sakfrågan öppnas visas även det relaterade projektträdet i detaljpanelen.
 
