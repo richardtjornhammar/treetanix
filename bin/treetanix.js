@@ -20,11 +20,17 @@ const port = process.env.PORT || "4173";
 console.log(`\n  Treetanix startar på http://localhost:${port}\n`);
 console.log("  Tryck Ctrl+C för att stoppa.\n");
 
-const serve = spawn(
-  process.platform === "win32" ? "npx.cmd" : "npx",
-  ["serve", distDir, "-l", port, "-s"],
-  { stdio: "inherit" }
-);
+const serve = process.platform === "win32"
+  ? spawn(
+      "cmd.exe",
+      ["/d", "/c", "npx.cmd", "serve", distDir, "-l", port, "-s"],
+      { stdio: "inherit" }
+    )
+  : spawn(
+      "npx",
+      ["serve", distDir, "-l", port, "-s"],
+      { stdio: "inherit" }
+    );
 
 serve.on("error", (err) => {
   console.error("\n  Kunde inte starta servern:", err.message, "\n");
