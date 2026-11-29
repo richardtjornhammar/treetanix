@@ -26,7 +26,9 @@ export function parseWorkbook(buffer:ArrayBuffer): WorkbookData {
   const main = wb.Sheets[projectName];
   if (!main) throw new Error('Arbetsboken saknar ett första blad med projektdata.');
   const matrix = XLSX.utils.sheet_to_json<unknown[]>(main,{header:1,defval:''});
-  const headers = (matrix[0] || []).map(v=>renameHeader(clean(v).trim()));
+  const headers = (matrix[0] || [])
+  .map(v => renameHeader(clean(v).trim()))
+  .filter(h => h.length > 0);
   // En separat generell beskrivningskolumn blir Kommentar när arbetsboken redan har en sakfrågebeskrivning.
   const specificDescription=headers.findIndex(h=>key(h)==='beskrivningsakfråga');
   const genericDescriptions=headers.map((h,i)=>key(h)==='beskrivning'?i:-1).filter(i=>i>=0);
