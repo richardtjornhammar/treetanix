@@ -1,6 +1,6 @@
 {
   "name": "treetanix",
-  "version": "0.5.0",
+  "version": "0.7.0",
   "description": "Hierarkisk projektutforskare för spektrumfrågor – körs lokalt i webbläsaren",
   "type": "module",
   "license": "Apache-2.0",
