@@ -36,12 +36,18 @@ Kräver Node.js 20 eller senare och npm. Från projektroten kan man skriva:
 ```bash
 npm install
 npm run build
+```
+för att köra
+```
 npx treetanix
 ```
-Öppna adressen som Vite skriver ut (normalt http://localhost:4173).
+du kanske behöver ändra rättighetsinställningar i PowerShell på Windows
+```
+Set-ExecutionPolicy -ExecutionPolicy RemoteSigned -Scope CurrentUser
+```
+För att använda applikationen så öppnar du adressen som Vite skriver ut (normalt http://localhost:4173).
 
 Du kan också ange en annan port:
-
 ```bash
 PORT=8080 npx treetanix
 ```
@@ -63,7 +69,7 @@ npx exec treetanix
 ## Excelmodell
 
 Tre blad används:
-1. `Spektrumfrågor` – en rad per sakfråga. Kolumnen `Förälders sekvensnummer` kopplar barnet till föräldern. `Taggar` läggs till vid export om den saknas. Titeln till projektet tas från första arbetsbladet.
+1. `Projektnamnet` – en rad per sakfråga. Kolumnen `Förälders sekvensnummer` kopplar barnet till föräldern. `Taggar` läggs till vid export om den saknas. Titeln till projektet tas från första arbetsbladet.
 2. `Uppdateringar eller Kommentarer` – `Sek.nr`, `Datum`, `Typ`, `Information`, `Författare`.
 3. `Ansvariga` – personlista.
 
