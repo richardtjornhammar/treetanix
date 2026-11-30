@@ -4,7 +4,7 @@ En lokal React/TypeScript baserad hierarkisk projektutforskare som läser och sk
 
 ## Vad är Treetanix?
 
-Treetanix är ett lokalt verktyg för att utforska och redigera hierarkiska projektstrukturer – i första hand spektrumfrågor i Excel-arbetsböcker. Verktyget läser en .xlsx-fil, visar sakfrågor som ett träd baserat på Förälders sekvensnummer, och låter dig redigera sakfrågor och lägga till uppdateringar.
+Treetanix är ett lokalt verktyg för att utforska och redigera hierarkiska projektstrukturer – i första hand ämnesfrågor i Excel-arbetsböcker. Verktyget läser en .xlsx-fil, visar sakfrågor som ett träd baserat på Förälders sekvensnummer, och låter dig redigera sakfrågor och lägga till uppdateringar.
 
 Allt sker i webbläsaren. Ingen data skickas till någon server.
 
