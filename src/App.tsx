@@ -6,6 +6,10 @@ import { normalizeSeq } from './utils';
 
 const empty:WorkbookData={items:[],updates:[],people:[],headers:[],extraHeaders:[],projectName:'Spektrumfrågor'};
 const val=(s:string)=>s||'—';
+const splitRelated=(value:string)=>value.split(/[;,]/).map(x=>x.trim()).filter(Boolean);
+const relatedSlots=(value:string)=>value?value.split(/[;,]/).map(x=>x.trim()):[''];
+const joinRelated=(values:string[])=>[...new Set(values.map(x=>x.trim()).filter(Boolean))].join('; ');
+const joinRelatedSlots=(values:string[])=>values.map(x=>x.trim()).join('; ');
 const priorityClass=(p:string)=>{const v=p.toLocaleLowerCase('sv');return v.includes('kritisk')?'critical':v.includes('hög')?'high':v.includes('medel')?'medium':v.includes('låg')?'low':v.includes('vilande')?'dormant':'';};
 function App(){
  const [data,setData]=useState<WorkbookData>(empty),[fileName,setFileName]=useState('example.xlsx');
@@ -59,9 +63,9 @@ function App(){
      sync('huvudansvarig', item.owner);
      sync('delansvariga', item.deputyOwners);
      sync('taggar', item.tags);
-     sync('relaterat sekvensnummer', item.relatedSeq);
+     sync('relaterat sekvensnummer', joinRelated(splitRelated(item.relatedSeq)));
      sync('kommentar', item.comment);
-     const saved = { ...item, seq: newSeq, fields };
+     const saved = { ...item, seq: newSeq, relatedSeq: joinRelated(splitRelated(item.relatedSeq)), fields };
 
      setData(d => {
        let items = d.items.some(x => x.seq === oldSeq)
@@ -72,7 +76,7 @@ function App(){
          // Uppdatera barnens parent
          items = items.map(x => x.parent === oldSeq ? { ...x, parent: newSeq, fields: { ...x.fields, ...(Object.fromEntries(Object.entries(x.fields).filter(([k]) => k.toLocaleLowerCase('sv').includes('förälders sekvensnummer')).map(([k]) => [k, newSeq]))) } } : x);
          // Uppdatera relaterade sekvensnummer som pekar på det gamla numret
-         items = items.map(x => x.relatedSeq === oldSeq ? { ...x, relatedSeq: newSeq } : x);
+         items = items.map(x => { const links=splitRelated(x.relatedSeq).map(seq=>seq===oldSeq?newSeq:seq); const relatedSeq=joinRelated(links); return relatedSeq!==x.relatedSeq?{...x,relatedSeq,fields:{...x.fields,...Object.fromEntries(Object.entries(x.fields).filter(([k])=>k.toLocaleLowerCase('sv').replace(/[^a-zåäö0-9]/g,'').includes('relateratsekvensnummer')).map(([k])=>[k,relatedSeq]))}}:x; });
          // Uppdatera uppdateringarnas seq
          updates = updates.map(u => u.seq === oldSeq ? { ...u, seq: newSeq } : u);
        }
@@ -94,7 +98,7 @@ function App(){
      ? `Ta bort ”${item.title||item.seq}” och dess ${branch.length-1} underliggande kort?\n\nAlla uppdateringar och kommentarer kopplade till dessa ${branch.length} kort tas också bort. Åtgärden kan inte ångras.`
      : `Ta bort ”${item.title||item.seq}”?\n\nTillhörande uppdateringar och kommentarer tas också bort. Åtgärden kan inte ångras.`;
    if(!window.confirm(message))return;
-   setData(d=>({...d,items:d.items.filter(x=>!ids.has(x.seq)).map(x=>ids.has(x.relatedSeq)?{...x,relatedSeq:'',fields:{...x.fields,'Relaterat sekvensnummer':''}}:x),updates:d.updates.filter(u=>!ids.has(u.seq))}));
+   setData(d=>({...d,items:d.items.filter(x=>!ids.has(x.seq)).map(x=>{const relatedSeq=joinRelated(splitRelated(x.relatedSeq).filter(seq=>!ids.has(seq)));return relatedSeq!==x.relatedSeq?{...x,relatedSeq,fields:{...x.fields,...Object.fromEntries(Object.entries(x.fields).filter(([k])=>k.toLocaleLowerCase('sv').replace(/[^a-zåäö0-9]/g,'').includes('relateratsekvensnummer')).map(([k])=>[k,relatedSeq]))}}:x;}),updates:d.updates.filter(u=>!ids.has(u.seq))}));
    setCollapsed(s=>{const n=new Set(s);ids.forEach(id=>n.delete(id));return n;});
    setSelected(null);setEdit(false);setDraft(null);setAddingUpdate(false);setDirty(true);
  };
@@ -138,9 +142,10 @@ function App(){
  const ancestors=(seq:string)=>{const out:string[]=[];let current=itemMap.get(seq);const seen=new Set<string>([seq]);while(current?.parent&&itemMap.has(current.parent)&&!seen.has(current.parent)){out.push(current.parent);seen.add(current.parent);current=itemMap.get(current.parent);}return out;};
  const allowedRelated=(item:WorkItem)=>{const blocked=new Set<string>([item.seq]);let parent=item.parent;while(parent&&itemMap.has(parent)&&!blocked.has(parent)){blocked.add(parent);parent=itemMap.get(parent)!.parent;}return data.items.filter(x=>!blocked.has(x.seq));};
  const treeRootOf=(item:WorkItem)=>{let current=item;const seen=new Set<string>([current.seq]);while(current.parent&&itemMap.has(current.parent)&&!seen.has(current.parent)){seen.add(current.parent);current=itemMap.get(current.parent)!;}return current;};
- const relatedItem=selectedItem?.relatedSeq?itemMap.get(selectedItem.relatedSeq):undefined;
- const incomingRelated=selectedItem?data.items.filter(x=>x.seq!==selectedItem.seq&&x.relatedSeq===selectedItem.seq):[];
- const relatedTrees=[...(relatedItem?[relatedItem]:[]),...incomingRelated.filter(x=>x.seq!==relatedItem?.seq)];
+ const selectedRelatedItems=selectedItem?splitRelated(selectedItem.relatedSeq).map(seq=>itemMap.get(seq)).filter((x):x is WorkItem=>Boolean(x)):[];
+ const incomingRelated=selectedItem?data.items.filter(x=>x.seq!==selectedItem.seq&&splitRelated(x.relatedSeq).includes(selectedItem.seq)):[];
+ const relatedCandidates=[...selectedRelatedItems,...incomingRelated];
+ const relatedTrees=[...new Map(relatedCandidates.map(x=>{const root=treeRootOf(x);return [root.seq,root] as const;})).values()];
  const orphaned=data.items.filter(i=>i.parent&&!itemMap.has(i.parent));
  const cycleCount=data.items.filter(i=>i.parent===i.seq).length;
  const field=(label:string,value:string)=><div className="detail-field"><label>{label}</label><div>{value||'—'}</div></div>;
@@ -159,7 +164,7 @@ function App(){
     <header className="panel-header"><button className="back-button" onClick={back}><ArrowLeft size={18}/> Tillbaka</button><div className="panel-actions">{selectedItem.parent&&itemMap.has(selectedItem.parent)&&<button className="secondary compact" onClick={()=>{setSelected(selectedItem.parent);setEdit(false);setDraft(null);setMode('tree');}}><ArrowLeft size={15}/> Gå till överliggande arbete</button>}<button className="secondary compact" onClick={()=>beginEdit(selectedItem)}><Pencil size={15}/> Redigera</button><button className="danger compact" onClick={()=>deleteItem(selectedItem)}><Trash2 size={15}/> Ta bort</button><button className="icon-button" onClick={back}><X size={19}/></button></div></header>
     <div className="panel-content"><div className="eyebrow">SAKFRÅGA · {selectedItem.seq}</div><h2>{selectedItem.title}</h2><div className="detail-chips"><span className={`priority-pill ${priorityClass(selectedItem.priority)}`}>{val(selectedItem.priority)} prioritet</span>{selectedItem.status&&<span className="chip">{selectedItem.status}</span>}{selectedItem.area&&<span className="chip">{selectedItem.area}</span>}</div>
      <div className="detail-grid">{Object.entries(selectedItem.fields).filter(([k,v])=>k&&v&&!k.toLocaleLowerCase('sv').includes('relater')&&!['delansvariga','taggar','förälders sekvensnummer'].includes(k.toLocaleLowerCase('sv'))).map(([k,v]:[string,string])=>field(k,v))}{field('Delansvariga',selectedItem.deputyOwners)}{field('Taggar',selectedItem.tags)}{field('Förälders sekvensnummer',selectedItem.parent)}{relatedTrees.length>0&&field('Relaterade sakfrågor',relatedTrees.map(x=>`${x.seq} · ${x.title}`).join(' | '))}</div>
-     <div className="subtree-heading"><h3>Underliggande arbete</h3><span>{descendants(selectedItem.seq).length} underobjekt</span></div><div className="expanded-tree">{renderExpanded(selectedItem)}</div>{relatedTrees.map((linked,i)=><div className="related-tree-block" key={linked.seq}><div className="subtree-heading"><h3>{linked.seq===selectedItem.relatedSeq?'Relaterat projektträd':'Länkad från · projektträd'} · {linked.seq}</h3><span>{linked.title}</span></div><div className="expanded-tree related-tree">{renderExpanded(treeRootOf(linked))}</div></div>)}
+     <div className="subtree-heading"><h3>Underliggande arbete</h3><span>{descendants(selectedItem.seq).length} underobjekt</span></div><div className="expanded-tree">{renderExpanded(selectedItem)}</div>{relatedTrees.map((linked,i)=><div className="related-tree-block" key={linked.seq}><div className="subtree-heading"><h3>{selectedRelatedItems.some(x=>treeRootOf(x).seq===linked.seq)?'Relaterat projektträd':'Länkad från · projektträd'} · {linked.seq}</h3><span>{linked.title}</span></div><div className="expanded-tree related-tree">{renderExpanded(treeRootOf(linked))}</div></div>)}
      <div className="updates-heading"><h3>Uppdateringar och kommentarer</h3><div className="updates-tools"><span>{allUpdatesFor(selectedItem.seq).length} poster inklusive underobjekt</span><button className="text-button" onClick={()=>setAddingUpdate(true)}><Plus size={14}/> Lägg till</button></div></div>
      <div className="timeline">{allUpdatesFor(selectedItem.seq).length?allUpdatesFor(selectedItem.seq).map(u=><article className="timeline-item" key={u.id}><div className="timeline-mark"/><div><div className="timeline-meta"><b>{u.type}</b><span>{u.date||'Datum saknas'}</span><span>Sek.nr {u.seq}</span>{<span className="comment-actions"><button className="text-button" onClick={()=>{setEditingComment(u);setCommentDraft({...u});}}><Pencil size={13}/> Redigera</button><button className="text-button danger-text" onClick={()=>deleteComment(u)}><Trash2 size={13}/> Ta bort</button></span>}</div><p>{u.information}</p>{u.author&&<small>{u.author}</small>}</div></article>):<p className="muted">Inga registrerade uppdateringar.</p>}</div>
     </div>
@@ -176,7 +181,7 @@ function App(){
    <label className="form-field">Prioritet<select value={draft.priority||'Medel'} onChange={e=>setDraft(d=>d?{...d,priority:e.target.value}:d)}><option>Kritisk</option><option>Hög</option><option>Medel</option><option>Låg</option><option>Vilande</option></select></label>
    <label className="form-field">Status<input value={draft.status} onChange={e=>setDraft(d=>d?{...d,status:e.target.value}:d)}/></label>
    <label className="form-field">Taggar (separera med semikolon)<input value={draft.tags} onChange={e=>setDraft(d=>d?{...d,tags:e.target.value}:d)}/></label>
-   <label className="form-field">Relaterat sekvensnummer<select value={draft.relatedSeq} onChange={e=>setDraft(d=>d?{...d,relatedSeq:e.target.value}:d)}><option value="">Ingen koppling</option>{draft.relatedSeq&&!allowedRelated(draft).some(x=>x.seq===draft.relatedSeq)&&itemMap.has(draft.relatedSeq)&&<option value={draft.relatedSeq} disabled>{draft.relatedSeq} · Ogiltig befintlig koppling (förfader)</option>}{allowedRelated(draft).map(x=><option key={x.seq} value={x.seq}>{x.seq} · {x.title}</option>)}</select><small>Förfäder i samma gren kan inte väljas. Kopplingen visas endast i detaljvyn och påverkar inte hierarki eller sökning.</small></label>
+   <div className="form-field full-field related-links-field"><span>Relaterade sakfrågeträd</span>{relatedSlots(draft.relatedSeq).map((relatedSeq,index)=>{const currentLinks=splitRelated(draft.relatedSeq);const options=allowedRelated(draft).filter(x=>!currentLinks.includes(x.seq)||x.seq===relatedSeq);return <div className="related-link-row" key={`related-${index}`}><select aria-label={`Relaterat sakfrågeträd ${index+1}`} value={relatedSeq} onChange={e=>setDraft(d=>{if(!d)return d;const links=relatedSlots(d.relatedSeq);links[index]=e.target.value;return {...d,relatedSeq:joinRelatedSlots(links)};})}><option value="">Välj sakfråga…</option>{relatedSeq&&!options.some(x=>x.seq===relatedSeq)&&itemMap.has(relatedSeq)&&<option value={relatedSeq} disabled>{relatedSeq} · Ogiltig befintlig koppling (förfader)</option>}{options.map(x=><option key={x.seq} value={x.seq}>{x.seq} · {x.title}</option>)}</select>{index>0&&<button className="icon-button related-remove" type="button" title="Ta bort koppling" aria-label="Ta bort koppling" onClick={()=>setDraft(d=>d?{...d,relatedSeq:joinRelatedSlots(relatedSlots(d.relatedSeq).filter((_,i)=>i!==index))}:d)}><X size={16}/></button>}</div>;})}<div className="related-add-row"><button className="secondary compact" type="button" onClick={()=>setDraft(d=>d?{...d,relatedSeq:joinRelatedSlots([...relatedSlots(d.relatedSeq),''])}:d)}><Plus size={14}/> Lägg till relaterat träd</button></div><small>Du kan koppla flera träd. Förfäder i samma gren kan inte väljas. Kopplingarna visas i detaljvyn och påverkar inte huvudhierarkin eller sökningen.</small></div>
    <label className="form-field full-field">Beskrivning<textarea rows={4} value={draft.description} onChange={e=>setDraft(d=>d?{...d,description:e.target.value}:d)}/></label>
    <label className="form-field full-field">Kommentar<textarea rows={3} value={draft.comment} onChange={e=>setDraft(d=>d?{...d,comment:e.target.value}:d)}/></label>
    {data.headers.filter(h=>!['sekvensnummer','förälders sekvensnummer','sakfråga','beskrivning sakfråga','beskrivning','kommentar','prio','status','sakområde','huvudansvarig','delansvariga','taggar','relaterat sekvensnummer','värdeintervall'].includes(h.toLocaleLowerCase('sv'))&&!h.toLocaleLowerCase('sv').includes('relaterat sekvensnummer')).map(h=><label className="form-field full-field" key={h}>{h}<textarea rows={h.toLocaleLowerCase('sv').includes('ståndpunkt')?4:2} value={draft.fields[h]||''} onChange={e=>setDraft(d=>d?{...d,fields:{...d.fields,[h]:e.target.value}}:d)}/></label>)}

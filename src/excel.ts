@@ -10,6 +10,8 @@ const key = (v:string) => v.toLocaleLowerCase('sv').replace(/[^a-zåäö0-9]/g,'
 const find = (h:string[], ...terms:string[]) => h.findIndex(x => terms.some(t => key(x).includes(key(t))));
 const findExact = (h:string[], term:string) => h.findIndex(x => key(x) === key(term));
 const cell = (row:unknown[], i:number) => i >= 0 ? clean(row[i]) : '';
+const splitRelated = (value:string) => value.split(/[;,]/).map(x=>x.trim()).filter(Boolean);
+const joinRelated = (values:string[]) => [...new Set(values.filter(Boolean))].join('; ');
 
 const renameHeader = (header:string) => {
   const h=key(header);
@@ -82,7 +84,7 @@ export function parseWorkbook(buffer:ArrayBuffer): WorkbookData {
   };
   items.forEach(item => {
     item.parent = remap(item.parent);
-    item.relatedSeq = remap(item.relatedSeq);
+    item.relatedSeq = joinRelated(splitRelated(item.relatedSeq).map(remap));
     if (seqHeader && item.fields) item.fields[seqHeader] = item.seq;
     if (parentHeader && item.fields) item.fields[parentHeader] = item.parent;
     if (relatedHeader && item.fields) item.fields[relatedHeader] = item.relatedSeq;

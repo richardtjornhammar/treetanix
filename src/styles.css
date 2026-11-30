@@ -38,3 +38,39 @@
 .custom-field-action{grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #e8edf3}.custom-field-action small{color:#718096;font-size:12px}
 
 .comment-actions{display:inline-flex;gap:10px;margin-left:auto;align-items:center}.comment-actions .text-button{font-size:12px;padding:2px 4px}.danger-text{color:#dc2626}.timeline-meta{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+
+
+/* Hierarchy connector fix:
+   Stop each parent spine at the centreline of its final child card,
+   even when that final child has descendants of its own. */
+.children>.tree-node:last-child:after{
+  content:'';
+  position:absolute;
+  left:-23px;
+  top:27px;
+  bottom:0;
+  width:2px;
+  background:#f9fafc;
+  pointer-events:none;
+  z-index:2;
+}
+.expanded-children>.expanded-node:last-child:after{
+  content:'';
+  position:absolute;
+  left:-18px;
+  top:24px;
+  bottom:0;
+  width:2px;
+  background:#fafbfd;
+  pointer-events:none;
+  z-index:2;
+}
+
+
+/* Multiple related-tree selectors in the item editor. */
+.related-links-field{display:flex;flex-direction:column;gap:8px}
+.related-link-row{display:flex;align-items:center;gap:7px}
+.related-link-row select{flex:1;min-width:0}
+.related-remove{flex:none;color:#9a5960}
+.related-add-row{display:flex;align-items:center}
+.related-links-field>small{margin-top:1px}
