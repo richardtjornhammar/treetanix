@@ -96,3 +96,7 @@ Vid import normaliseras vissa rubriker och exporteras med generella namn
 
 ## Treetanix - kommande uppdateringar
 - Kommentarer i historiken kan redigeras och tas bort.
+
+
+### 0.4.2 – Hierarkikopplingar
+- Rättat avslutningen av vertikala föräldralinjer i huvudträdet och overlay-trädet. Linjen maskeras efter det sista barnets kortcentrum även när det sista barnet självt har underliggande barn.
