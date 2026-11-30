@@ -1,6 +1,6 @@
 {
   "name": "treetanix",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "description": "A hierarchical project management tool",
   "type": "module",
   "license": "Apache-2.0",
@@ -33,7 +33,7 @@
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "serve": "14.2.8",
-    "xlsx": "file:vendor/xlsx-0.20.3.tgz"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
   },
   "devDependencies": {
     "@types/react": "19.3.3",
