@@ -94,9 +94,3 @@ Vid import normaliseras vissa rubriker och exporteras med generella namn
 `Relaterat sekvensnummer` är en separat, icke-hierarkisk relation. Den ritas inte i trädet och används inte i sökning. En sakfråga kan länkas till en annan sakfråga, men inte till sig själv eller en förfader i den egna grenen. När sakfrågan öppnas visas även det relaterade projektträdet i detaljpanelen.
 
 
-## Treetanix - kommande uppdateringar
-- Kommentarer i historiken kan redigeras och tas bort.
-
-
-### 0.4.2 – Hierarkikopplingar
-- Rättat avslutningen av vertikala föräldralinjer i huvudträdet och overlay-trädet. Linjen maskeras efter det sista barnets kortcentrum även när det sista barnet självt har underliggande barn.
