@@ -1,0 +1,1 @@
+add xlsx-0.20.X or higher as a built dependency if problems occur
