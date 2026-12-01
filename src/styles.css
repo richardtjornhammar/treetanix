@@ -74,3 +74,231 @@
 .related-remove{flex:none;color:#9a5960}
 .related-add-row{display:flex;align-items:center}
 .related-links-field>small{margin-top:1px}
+
+
+/* Dendrogram v2: vertical spine segments between sibling card centres.
+   Important: explicitly restore content so no earlier connector rule can
+   suppress these pseudo-elements. */
+
+/* Main hierarchy: each non-final sibling draws down to the next sibling's centre. */
+.children > .tree-node:not(:last-child)::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -23px !important;
+  top: 23px !important;
+  bottom: -23px !important;
+  width: 1px !important;
+  height: auto !important;
+  background: #d8e0ea !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+
+/* Overlay hierarchy: identical sibling-spine logic. */
+.expanded-children > .expanded-node:not(:last-child)::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -18px !important;
+  top: 23px !important;
+  bottom: -23px !important;
+  width: 1px !important;
+  height: auto !important;
+  background: #d8e0ea !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+
+/* Do not draw a vertical tail below the final child in either tree. */
+.children > .tree-node:last-child::after,
+.expanded-children > .expanded-node:last-child::after {
+  display: none !important;
+}
+
+/* Keep the horizontal branch segments visible and joined to the vertical spine. */
+.children > .tree-node::before,
+.expanded-children > .expanded-node::before,
+.tree-node-row > .children::before,
+.expanded-node > .expanded-children::before {
+  display: block !important;
+}
+
+
+/* Overlay parity with the main dendrogram.
+   Overlay siblings have a 5px margin-bottom, unlike main-tree siblings.
+   Extend each vertical segment by those 5px so it reaches the next
+   sibling's card centreline without a visible gap. */
+.expanded-children > .expanded-node:not(:last-child)::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -18px !important;
+  top: 23px !important;
+  bottom: -28px !important;
+  width: 1px !important;
+  height: auto !important;
+  background: #d8e0ea !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+
+.expanded-children > .expanded-node:last-child::after {
+  display: none !important;
+}
+
+
+/* FINAL OVERLAY ALIGNMENT
+   Use the same dendrogram geometry as the main hierarchy:
+   main .children: margin-left 28px / padding-left 23px
+   overlay .expanded-children now uses those same dimensions.
+   Remove overlay's former 5px sibling gap so each vertical segment ends
+   exactly at the next sibling card's centreline, as in the main tree. */
+
+.expanded-node > .expanded-children {
+  position: relative !important;
+  margin-left: 28px !important;
+  padding-left: 23px !important;
+  border-left: 0 !important;
+}
+
+.expanded-children > .expanded-node {
+  position: relative !important;
+  margin-bottom: 0 !important;
+}
+
+/* Parent-to-first-child horizontal connector: same dimensions as main tree. */
+.expanded-node > .expanded-children::before {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -28px !important;
+  top: 23px !important;
+  width: 28px !important;
+  border-top: 1px solid #d8e0ea !important;
+}
+
+/* Each child connects horizontally to the shared sibling spine. */
+.expanded-children > .expanded-node::before {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -23px !important;
+  top: 23px !important;
+  width: 22px !important;
+  border-top: 1px solid #d8e0ea !important;
+}
+
+/* Vertical spine segments between sibling centre-lines, identical to main tree. */
+.expanded-children > .expanded-node:not(:last-child)::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -23px !important;
+  top: 23px !important;
+  bottom: -23px !important;
+  width: 1px !important;
+  height: auto !important;
+  background: #d8e0ea !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+
+/* No vertical tail below the final child. */
+.expanded-children > .expanded-node:last-child::after {
+  display: none !important;
+}
+
+/* Disable the old container spine; the sibling segments above now draw it. */
+.expanded-children::after {
+  display: none !important;
+}
+
+
+/* STRUCTURAL DENDROGRAM FIX
+   Draw the shared sibling spine as segments on each direct child wrapper,
+   rather than as one long ::after on the children container. The container
+   height includes the complete subtree of its final child, which caused a
+   dangling vertical line when nodes were re-parented or had descendants.
+   Each child wrapper spans its own row plus its nested subtree:
+   - first child starts the spine at the card centre;
+   - intermediate children continue it through their subtree height;
+   - final child ends it at its own card centre.
+   The same structure is used by the main tree and renderExpanded() overlay.
+*/
+
+/* The parent container must not draw a height-dependent vertical spine. */
+.children::after,
+.expanded-children::after {
+  display: none !important;
+  content: none !important;
+}
+
+/* Main hierarchy: vertical segment on each direct child wrapper. */
+.children > .tree-node::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -23px !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: 1px !important;
+  height: auto !important;
+  background: #d8e0ea !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+.children > .tree-node:first-child::after {
+  top: 23px !important;
+}
+.children > .tree-node:last-child::after {
+  top: 0 !important;
+  bottom: auto !important;
+  height: 23px !important;
+}
+.children > .tree-node:only-child::after {
+  display: none !important;
+}
+
+/* Overlay hierarchy: identical segment logic and dimensions.
+   Overlay siblings have no extra inter-item margin after the matched-layout
+   rules above, so the spine segments meet without gaps. */
+.expanded-children > .expanded-node::after {
+  content: '' !important;
+  display: block !important;
+  position: absolute !important;
+  left: -23px !important;
+  top: 0 !important;
+  bottom: 0 !important;
+  width: 1px !important;
+  height: auto !important;
+  background: #d8e0ea !important;
+  border: 0 !important;
+  pointer-events: none !important;
+  z-index: 3 !important;
+}
+.expanded-children > .expanded-node:first-child::after {
+  top: 23px !important;
+}
+.expanded-children > .expanded-node:last-child::after {
+  top: 0 !important;
+  bottom: auto !important;
+  height: 23px !important;
+}
+.expanded-children > .expanded-node:only-child::after {
+  display: none !important;
+}
+
+/* Keep horizontal child branches and parent-to-child branches visible. */
+.children > .tree-node::before,
+.expanded-children > .expanded-node::before,
+.tree-node-row > .children::before,
+.expanded-node > .expanded-children::before {
+  display: block !important;
+  content: '' !important;
+}
