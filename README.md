@@ -17,12 +17,14 @@ Allt sker i webbläsaren. Ingen data skickas till någon server.
     * Excel-import och -export – öppna en befintlig .xlsx och spara en ny med ändringarna.
     * Anpassningsbara fält – lägg till projektgemensamma fält som följer med vid export.
     * Prioritetsgrupper – Kritisk, Hög, Medel, Låg och Vilande med färgmarkering.
+    * Start- och slutdatum – frivilliga datumfält per sakfråga, sparade som Excel-datum.
+    * Gantt-vy – växla mellan hierarki och tidsplan. Rotobjekt får egna grupper och underliggande sakfrågor sorteras kronologiskt med hierarkiskt indrag.
 
 ### Excelmodell
 
 Tre blad används:
 
-    * 'Projektnamnet' – en rad per sakfråga. Kolumnen Förälders sekvensnummer kopplar barnet till föräldern. Taggar läggs till vid export om den saknas. Projektnamnet tas från första Excel-bladnamnet.
+    * 'Projektnamnet' – en rad per sakfråga. Kolumnen Förälders sekvensnummer kopplar barnet till föräldern. Startdatum och Slutdatum läggs till automatiskt om de saknas. Taggar läggs till vid export om den saknas. Projektnamnet tas från första Excel-bladnamnet.
     * Uppdateringar eller Kommentarer – Sek.nr, Datum, Typ, Information, Författare.
     * Ansvariga – personlista.
 
@@ -76,6 +78,9 @@ npx exec treetanix
 - Kort visar titel, sekvensnummer, prioritet och status.
 - Sökningen omfattar arbetsobjektens fält och uppdateringstext.
 - Välj ett kort för att öppna detaljpanelen med hela underträdet och uppdateringar.
+- Växla mellan flikarna **Hierarki** och **Gantt** ovanför arbetsytan.
+- Startdatum och slutdatum anges i sakfrågans redigeringspanel. Ett datum ger en milstolpe; två datum ger ett tidsblock.
+- I Gantt-vyn visas varje rotnod som en egen grupp. Underliggande sakfrågor sorteras efter datum inom gruppen, med indrag som visar hierarkiskt djup.
 
 ## Excelmodell
 
