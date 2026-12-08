@@ -349,3 +349,20 @@
 .gantt-handle{position:absolute;top:0;bottom:0;width:9px;z-index:5;cursor:ew-resize;touch-action:none}
 .gantt-handle-start{left:-2px}.gantt-handle-end{right:-2px}
 .gantt-bar:not(.milestone):hover .gantt-handle::after,.gantt-bar:not(.milestone):focus-visible .gantt-handle::after{content:'';position:absolute;top:50%;left:3px;width:3px;height:16px;border-radius:3px;background:rgba(255,255,255,.9);transform:translateY(-50%);box-shadow:0 0 0 1px rgba(0,0,0,.12)}
+
+
+/* Hierarchical time treemap */
+.treemap-explainer{font-size:11px;line-height:1.55;color:#718096;margin:-2px 0 14px;padding:10px 12px;border:1px solid #e6eaf0;border-radius:8px;background:#f8fafc}
+.treemap-root-grid{display:flex;flex-direction:column;gap:10px;min-height:360px}
+.treemap-node{display:flex;min-width:0;min-height:110px;gap:3px;padding:3px;border:1px solid #dfe6ef;border-radius:9px;background:#fff;overflow:hidden}
+.treemap-node.treemap-horizontal{flex-direction:row}
+.treemap-node.treemap-vertical{flex-direction:column}
+.treemap-self,.treemap-children{display:flex;min-width:0;min-height:0;gap:3px;border-radius:6px;overflow:hidden}
+.treemap-self{flex-direction:column;justify-content:center;align-items:flex-start;padding:8px 10px;color:#fff;cursor:pointer;transition:filter .12s,box-shadow .12s}
+.treemap-self:hover{filter:brightness(.94);box-shadow:inset 0 0 0 2px #172b4d55}
+.treemap-self.critical{background:#f43f5e}.treemap-self.high{background:#fb923c}.treemap-self.medium{background:#eab308;color:#493b0b}.treemap-self.low{background:#94a3b8}.treemap-self.dormant{background:#e2e8f0;color:#526176;border:1px solid #cbd5e1}
+.treemap-children{flex-direction:inherit}
+.treemap-title{display:block;max-width:100%;font-size:11px;line-height:1.3;font-weight:700;overflow-wrap:anywhere}
+.treemap-meta{display:block;margin-top:5px;font-size:9px;opacity:.86;line-height:1.25}
+.treemap-root-grid>.treemap-node{min-height:210px}
+@media(max-width:760px){.treemap-node{min-height:95px}.treemap-root-grid>.treemap-node{min-height:170px}.treemap-self{padding:6px}.treemap-title{font-size:9px}.treemap-meta{font-size:8px}}

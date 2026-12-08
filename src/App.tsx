@@ -1,6 +1,6 @@
 import {useEffect,useMemo,useRef,useState} from 'react';
 import type {PointerEvent as ReactPointerEvent} from 'react';
-import {ArrowLeft,ChevronDown,ChevronRight,Download,FileSpreadsheet,FolderOpen,Plus,Search,Save,UserRound, X, AlertTriangle, GitBranch, Pencil, Trash2, CalendarDays} from 'lucide-react';
+import {ArrowLeft,ChevronDown,ChevronRight,Download,FileSpreadsheet,FolderOpen,Plus,Search,Save,UserRound, X, AlertTriangle, GitBranch, Pencil, Trash2, CalendarDays, LayoutDashboard} from 'lucide-react';
 import {parseWorkbook,makeWorkbook} from './excel';
 import type {WorkItem,Update,Person,WorkbookData} from './types';
 import { normalizeSeq } from './utils';
@@ -21,7 +21,7 @@ function App(){
  const [fieldPrompt,setFieldPrompt]=useState(false),[newFieldName,setNewFieldName]=useState('');
  const [loaded,setLoaded]=useState(false),[error,setError]=useState(''),[query,setQuery]=useState('');
  const [selected,setSelected]=useState<string|null>(null),[mode,setMode]=useState<'tree'|'search'>('tree');
- const [workspaceView,setWorkspaceView]=useState<'hierarchy'|'gantt'>('hierarchy');
+ const [workspaceView,setWorkspaceView]=useState<'hierarchy'|'gantt'|'treemap'>('hierarchy');
  const [edit,setEdit]=useState(false),[draft,setDraft]=useState<WorkItem|null>(null);
  const [addingUpdate,setAddingUpdate]=useState(false),[updateText,setUpdateText]=useState(''),[updateType,setUpdateType]=useState('Uppdatering'),[updateDate,setUpdateDate]=useState(new Date().toISOString().slice(0,10)),[updateAuthor,setUpdateAuthor]=useState('');
  const [editingComment,setEditingComment]=useState<Update|null>(null),[commentDraft,setCommentDraft]=useState<Update|null>(null);
@@ -195,6 +195,35 @@ function App(){
  const ganttRowsFor=(root:WorkItem)=>{const all=descendants(root.seq);const originalOrder=new Map<string,number>(all.map((item,index)=>[item.seq,index] as const));const depthOf=(item:WorkItem)=>ancestors(item.seq).length;return [{item:root,depth:0,isRoot:true},...all.sort((a,b)=>{const ad=dateOrdinal(a.startDate)??dateOrdinal(a.endDate),bd=dateOrdinal(b.startDate)??dateOrdinal(b.endDate);if(ad===null&&bd!==null)return 1;if(ad!==null&&bd===null)return -1;if(ad!==null&&bd!==null&&ad!==bd)return ad-bd;return (originalOrder.get(a.seq)??0)-(originalOrder.get(b.seq)??0);}).map(item=>({item,depth:depthOf(item),isRoot:false}))];};
  const ganttGeometry=(item:WorkItem)=>{const start=dateOrdinal(item.startDate),end=dateOrdinal(item.endDate);if(start===null&&end===null)return null;const point=start??end!;const left=((point-dateOrdinal(`${ganttStartMonth.getUTCFullYear()}-${String(ganttStartMonth.getUTCMonth()+1).padStart(2,'0')}-01`)!)/ganttTotalDays)*100; if(start!==null&&end!==null&&end>=start){const width=((end-start+1)/ganttTotalDays)*100;return {left,width:Math.max(width,0.25),milestone:false,invalid:false};}return {left,width:0,milestone:true,invalid:start!==null&&end!==null&&end<start};};
  const openGanttItem=(item:WorkItem)=>{setSelected(item.seq);setMode('tree');};
+ const durationDays=(item:WorkItem)=>{const a=dateOrdinal(item.startDate),b=dateOrdinal(item.endDate);if(a===null&&b===null)return null;if(a!==null&&b!==null)return Math.max(1,Math.abs(b-a)+1);return 1;};
+ const treemapModel=useMemo(()=>{
+  const byParent=new Map<string,WorkItem[]>();data.items.forEach(item=>byParent.set(item.parent||'', [...(byParent.get(item.parent||'')||[]),item]));
+  const duration=new Map<string,number>();
+  byParent.forEach(siblings=>{
+   const known=siblings.map(durationDays).filter((n):n is number=>n!==null);
+   const fallback=known.length?Math.min(...known):1;
+   siblings.forEach(item=>duration.set(item.seq,durationDays(item)??fallback));
+  });
+  const build=(item:WorkItem,depth:number,seen:Set<string>):any=>{
+   if(seen.has(item.seq))return null;
+   const next=new Set(seen);next.add(item.seq);
+   const kids=(byParent.get(item.seq)||[]).map(child=>build(child,depth+1,next)).filter(Boolean);
+   const own=duration.get(item.seq)||1;
+   const total=own+kids.reduce((sum:any,child:any)=>sum+child.total,0);
+   return {item,depth,own,total,children:kids};
+  };
+  return (byParent.get('')||[]).map(root=>build(root,0,new Set())).filter(Boolean);
+ },[data.items]);
+ const renderTreemapNode=(node:any,depth=0):React.ReactNode=>{
+  const ownPercent=node.total?node.own/node.total*100:100;
+  return <div className={`treemap-node ${depth%2===0?'treemap-horizontal':'treemap-vertical'}`} key={node.item.seq} style={{flexGrow:node.total,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.own} dagar egen tid · ${node.total} dagar inklusive underarbete`}>
+   <div className={`treemap-self ${priorityClass(node.item.priority)}`} style={{flexGrow:node.own,flexBasis:0}} onClick={()=>openGanttItem(node.item)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGanttItem(node.item);}}}>
+    <span className="treemap-title">{node.item.title||`Sakfråga ${node.item.seq}`}</span><span className="treemap-meta">{node.item.seq} · {node.own} d{node.item.startDate||node.item.endDate?'':' · uppskattad'}</span>
+   </div>
+   {node.children.length>0&&<div className="treemap-children" style={{flexGrow:node.children.reduce((s:number,c:any)=>s+c.total,0),flexBasis:0}}>{node.children.map((child:any)=>renderTreemapNode(child,depth+1))}</div>}
+  </div>;
+ };
+
  return <div className="app-shell">
   <header className="topbar"><div className="brand"><div className="brand-icon"><GitBranch size={20}/></div><div><strong>Treetanix</strong><span>Projektutforskaren</span></div></div><div className="toolbar"><button className="secondary" onClick={()=>inputRef.current?.click()}><FolderOpen size={16}/> Öppna Excel</button><input ref={inputRef} type="file" accept=".xlsx,.xls" hidden onChange={e=>{const f=e.target.files?.[0];if(f)openFile(f);e.currentTarget.value='';}}/><button className="secondary" onClick={()=>{setNewProjectName("");setProjectPrompt(true);}}><Plus size={16}/> Nytt projekt</button><button className="secondary" onClick={requestCloseProject} disabled={!loaded}><X size={15}/> Stäng projekt</button><button className="primary" onClick={save} disabled={!loaded}><Save size={16}/> Spara Excel{dirty?' *':''}</button></div></header>
   <main>
@@ -205,11 +234,12 @@ function App(){
     <div className="view-tabs" role="tablist" aria-label="Projektvy">
       <button role="tab" aria-selected={workspaceView==='hierarchy'} className={workspaceView==='hierarchy'?'view-tab active':'view-tab'} onClick={()=>setWorkspaceView('hierarchy')}><GitBranch size={16}/> Hierarki</button>
       <button role="tab" aria-selected={workspaceView==='gantt'} className={workspaceView==='gantt'?'view-tab active':'view-tab'} onClick={()=>setWorkspaceView('gantt')}><CalendarDays size={16}/> Gantt</button>
+      <button role="tab" aria-selected={workspaceView==='treemap'} className={workspaceView==='treemap'?'view-tab active':'view-tab'} onClick={()=>setWorkspaceView('treemap')}><LayoutDashboard size={16}/> Treemap</button>
     </div>
     {workspaceView==='hierarchy'?<>
       <div className="section-title"><div><h2>Hierarki</h2><p>Djupet går från vänster till höger. Välj ett kort för att visa detaljer och underliggande arbete.</p></div><div className="legend"><span><i className="priority-dot critical"/> Kritisk</span><span><i className="priority-dot high"/> Hög</span><span><i className="priority-dot medium"/> Medel</span><span><i className="priority-dot low"/> Låg</span><span><i className="priority-dot dormant"/> Vilande</span></div></div>
       <div className="tree-canvas">{roots.length?roots.map(r=>renderTree(r,0,new Set())):<div className="empty-state">Inga rotobjekt. Kontrollera förälders sekvensnummer eller skapa en ny sakfråga.</div>}</div>
-    </>:<>
+    </>:workspaceView==='gantt'?<>
       <div className="section-title"><div><h2>Tidsplan</h2><p>Varje rotobjekt har en egen grupp. Underliggande sakfrågor sorteras kronologiskt inom gruppen. Dra ett block för att flytta det eller dra i kanterna för att ändra datum.</p></div><div className="legend"><span><i className="priority-dot critical"/> Kritisk</span><span><i className="priority-dot high"/> Hög</span><span><i className="priority-dot medium"/> Medel</span><span><i className="priority-dot low"/> Låg</span><span><i className="priority-dot dormant"/> Vilande</span></div></div>
       {!datedOrdinals.length&&<div className="gantt-notice"><CalendarDays size={16}/> Inga datum är angivna ännu. Redigera en sakfråga och ange startdatum och/eller slutdatum för att placera den i tidsplanen.</div>}
       <div className="gantt-scroll"><div className="gantt-board" style={{minWidth:`${320+ganttMonths.length*104}px`}}>
@@ -221,6 +251,10 @@ Start: ${item.startDate||'ej angivet'}
 Slut: ${item.endDate||'ej angivet'}`} onClick={()=>{if(!suppressGanttClickRef.current)openGanttItem(item);}} onPointerDown={e=>beginGanttDrag(e,item,'move')}>{!geometry.milestone&&<><span className="gantt-bar-label">{item.title}</span><span className="gantt-handle gantt-handle-start" title="Dra för att ändra startdatum" onPointerDown={e=>beginGanttDrag(e,item,'start')}/><span className="gantt-handle gantt-handle-end" title="Dra för att ändra slutdatum" onPointerDown={e=>beginGanttDrag(e,item,'end')}/></>}</button>}</div>
         </div>;})}</div>):<div className="empty-state">Inga rotobjekt att visa i tidsplanen.</div>}
       </div></div>
+    </>:<>
+      <div className="section-title"><div><h2>Tidsfördelning i hierarkin</h2><p>Blockens yta visar tidsåtgången. Underarbete räknas in i överordnade block, och varje sakfrågas egen tid visas som en separat del.</p></div><div className="legend"><span><i className="priority-dot critical"/> Kritisk</span><span><i className="priority-dot high"/> Hög</span><span><i className="priority-dot medium"/> Medel</span><span><i className="priority-dot low"/> Låg</span><span><i className="priority-dot dormant"/> Vilande</span></div></div>
+      <div className="treemap-explainer">Tidsåtgång beräknas som antal kalenderdagar mellan start- och slutdatum (inklusive båda dagarna). Saknas datum får objektet minsta tidsåtgången bland sina syskon; om ingen har datum används 1 dag. Klicka på ett block för att öppna sakfrågan.</div>
+      {treemapModel.length?<div className="treemap-root-grid">{treemapModel.map((node:any)=>renderTreemapNode(node,0))}</div>:<div className="empty-state">Inga sakfrågor att visa i treemapen.</div>}
     </>}
     {(orphaned.length>0||cycleCount>0)&&<div className="alert subtle"><AlertTriangle size={16}/>{orphaned.length} objekt har ett förälders sekvensnummer som inte finns i listan. {cycleCount>0?`${cycleCount} självrefererande relationer hittades.`:''} Dessa visas inte i trädet förrän relationerna rättats.</div>}
    </section>}
