@@ -366,3 +366,23 @@
 .treemap-meta{display:block;margin-top:5px;font-size:9px;opacity:.86;line-height:1.25}
 .treemap-root-grid>.treemap-node{min-height:210px}
 @media(max-width:760px){.treemap-node{min-height:95px}.treemap-root-grid>.treemap-node{min-height:170px}.treemap-self{padding:6px}.treemap-title{font-size:9px}.treemap-meta{font-size:8px}}
+
+
+/* Färger per sakfråga */
+.color-picker-field .color-picker-control{display:flex;align-items:center;gap:9px;min-height:34px}
+.color-picker-control input[type=color]{width:44px;height:34px;padding:2px;border:1px solid #d5dce6;border-radius:7px;background:#fff;cursor:pointer}
+.color-picker-control span{font-size:11px;color:#667085}
+.color-picker-field small{display:block;color:#718096;font-size:10px;font-weight:400;margin-top:3px}
+
+/* Treemap: föräldrar är behållare, löv får proportionell yta efter tid */
+.treemap-node.treemap-branch{position:relative;display:flex;flex-direction:column;min-width:0;min-height:125px;padding:25px 3px 3px;gap:3px}
+.treemap-branch-label{display:flex;align-items:center;justify-content:space-between;gap:8px;position:absolute;z-index:2;left:3px;right:3px;top:3px;min-height:18px;padding:3px 7px;border-radius:4px;background:#eef2f7;color:#344054;font-size:10px;font-weight:700;line-height:1.2;cursor:pointer;overflow:hidden}
+.treemap-branch-label span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.treemap-branch-label small{font-size:9px;font-weight:500;opacity:.82;white-space:nowrap}
+.treemap-branch-label:hover{filter:brightness(.95)}
+.treemap-children{display:flex;flex:1 1 0;min-width:0;min-height:0;gap:3px;overflow:hidden}
+.treemap-children.children-row{flex-direction:row}
+.treemap-children.children-column{flex-direction:column}
+.treemap-children>.treemap-node{flex:1 1 0;min-width:0;min-height:0}
+.treemap-leaf{display:flex;min-width:0;min-height:85px;padding:2px;border:1px solid #dfe6ef;border-radius:7px;overflow:hidden}
+.treemap-leaf>.treemap-self{display:flex;flex:1 1 0;min-width:0;min-height:0}

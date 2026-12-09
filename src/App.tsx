@@ -14,6 +14,8 @@ const joinRelatedSlots=(values:string[])=>values.map(x=>x.trim()).join('; ');
 const parseISODate=(value:string)=>{if(!/^\d{4}-\d{2}-\d{2}$/.test(value||''))return null;const [y,m,d]=value.split('-').map(Number);const date=new Date(Date.UTC(y,m-1,d));return date.getUTCFullYear()===y&&date.getUTCMonth()===m-1&&date.getUTCDate()===d?date:null;};
 const dateOrdinal=(value:string)=>{const date=parseISODate(value);return date?Math.floor(date.getTime()/86400000):null;};
 const monthKey=(date:Date)=>`${date.getUTCFullYear()}-${String(date.getUTCMonth()+1).padStart(2,'0')}`;
+const validColor=(c:string)=>/^#[0-9a-f]{6}$/i.test(c||'')?c:'';
+const colorText=(hex:string)=>{const m=hex.match(/^#([0-9a-f]{6})$/i);if(!m)return '#fff';const n=parseInt(m[1],16),r=n>>16,g=(n>>8)&255,b=n&255;return (0.2126*r+0.7152*g+0.0722*b)>155?'#18212f':'#fff';};
 const priorityClass=(p:string)=>{const v=p.toLocaleLowerCase('sv');return v.includes('kritisk')?'critical':v.includes('hög')?'high':v.includes('medel')?'medium':v.includes('låg')?'low':v.includes('vilande')?'dormant':'';};
 function App(){
  const [data,setData]=useState<WorkbookData>(empty),[fileName,setFileName]=useState('example.xlsx');
@@ -98,8 +100,10 @@ function App(){
      sync('kommentar', item.comment);
      sync('startdatum', item.startDate||'');
      sync('slutdatum', item.endDate||'');
+     sync('färg', item.color||'');
      fields['Startdatum']=item.startDate||'';
      fields['Slutdatum']=item.endDate||'';
+     fields['Färg']=item.color||'';
      const saved = { ...item, seq: newSeq, relatedSeq: joinRelated(splitRelated(item.relatedSeq)), fields };
 
      setData(d => {
@@ -146,7 +150,7 @@ function App(){
    const item: WorkItem = {
      seq, parent: '', title: 'Ny sakfråga', description: '', priority: 'Medel',
      status: 'Ej påbörjad', area: '', owner: '', deputyOwners: '', tags: '',
-     comment: '', relatedSeq: '', startDate:'', endDate:'',
+     comment: '', relatedSeq: '', startDate:'', endDate:'', color:'',
      fields: Object.fromEntries(data.headers.map(h => [h, '']))
    };
    const seqHeader = data.headers.find(h => h.toLocaleLowerCase('sv').includes('sekvensnummer'));
@@ -195,9 +199,16 @@ function App(){
  const ganttRowsFor=(root:WorkItem)=>{const all=descendants(root.seq);const originalOrder=new Map<string,number>(all.map((item,index)=>[item.seq,index] as const));const depthOf=(item:WorkItem)=>ancestors(item.seq).length;return [{item:root,depth:0,isRoot:true},...all.sort((a,b)=>{const ad=dateOrdinal(a.startDate)??dateOrdinal(a.endDate),bd=dateOrdinal(b.startDate)??dateOrdinal(b.endDate);if(ad===null&&bd!==null)return 1;if(ad!==null&&bd===null)return -1;if(ad!==null&&bd!==null&&ad!==bd)return ad-bd;return (originalOrder.get(a.seq)??0)-(originalOrder.get(b.seq)??0);}).map(item=>({item,depth:depthOf(item),isRoot:false}))];};
  const ganttGeometry=(item:WorkItem)=>{const start=dateOrdinal(item.startDate),end=dateOrdinal(item.endDate);if(start===null&&end===null)return null;const point=start??end!;const left=((point-dateOrdinal(`${ganttStartMonth.getUTCFullYear()}-${String(ganttStartMonth.getUTCMonth()+1).padStart(2,'0')}-01`)!)/ganttTotalDays)*100; if(start!==null&&end!==null&&end>=start){const width=((end-start+1)/ganttTotalDays)*100;return {left,width:Math.max(width,0.25),milestone:false,invalid:false};}return {left,width:0,milestone:true,invalid:start!==null&&end!==null&&end<start};};
  const openGanttItem=(item:WorkItem)=>{setSelected(item.seq);setMode('tree');};
- const durationDays=(item:WorkItem)=>{const a=dateOrdinal(item.startDate),b=dateOrdinal(item.endDate);if(a===null&&b===null)return null;if(a!==null&&b!==null)return Math.max(1,Math.abs(b-a)+1);return 1;};
+
+ const durationDays=(item:WorkItem)=>{
+  const a=dateOrdinal(item.startDate),b=dateOrdinal(item.endDate);
+  if(a===null&&b===null)return null;
+  if(a!==null&&b!==null)return Math.max(1,Math.abs(b-a)+1);
+  return 1;
+ };
  const treemapModel=useMemo(()=>{
-  const byParent=new Map<string,WorkItem[]>();data.items.forEach(item=>byParent.set(item.parent||'', [...(byParent.get(item.parent||'')||[]),item]));
+  const byParent=new Map<string,WorkItem[]>();
+  data.items.forEach(item=>byParent.set(item.parent||'', [...(byParent.get(item.parent||'')||[]),item]));
   const duration=new Map<string,number>();
   byParent.forEach(siblings=>{
    const known=siblings.map(durationDays).filter((n):n is number=>n!==null);
@@ -209,20 +220,31 @@ function App(){
    const next=new Set(seen);next.add(item.seq);
    const kids=(byParent.get(item.seq)||[]).map(child=>build(child,depth+1,next)).filter(Boolean);
    const own=duration.get(item.seq)||1;
-   const total=own+kids.reduce((sum:any,child:any)=>sum+child.total,0);
+   // A parent with children is a container; its dates may express a deadline,
+   // but are not added as extra work on top of its children's time.
+   const total=kids.length?kids.reduce((sum:number,child:any)=>sum+child.total,0):own;
    return {item,depth,own,total,children:kids};
   };
   return (byParent.get('')||[]).map(root=>build(root,0,new Set())).filter(Boolean);
  },[data.items]);
  const renderTreemapNode=(node:any,depth=0):React.ReactNode=>{
-  const ownPercent=node.total?node.own/node.total*100:100;
-  return <div className={`treemap-node ${depth%2===0?'treemap-horizontal':'treemap-vertical'}`} key={node.item.seq} style={{flexGrow:node.total,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.own} dagar egen tid · ${node.total} dagar inklusive underarbete`}>
-   <div className={`treemap-self ${priorityClass(node.item.priority)}`} style={{flexGrow:node.own,flexBasis:0}} onClick={()=>openGanttItem(node.item)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGanttItem(node.item);}}}>
+  const custom=validColor(node.item.color);
+  const ownStyle=custom?{backgroundColor:custom,color:colorText(custom)}:{};
+  if(node.children.length){
+   return <div className={`treemap-node treemap-branch ${depth%2===0?'treemap-horizontal':'treemap-vertical'}`} key={node.item.seq} style={{flexGrow:node.total,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.total} dagar summerat från löven`}>
+    <div className="treemap-branch-label" style={ownStyle} onClick={()=>openGanttItem(node.item)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGanttItem(node.item);}}}>
+     <span>{node.item.title||`Sakfråga ${node.item.seq}`}</span><small>{node.item.seq} · {node.total} d i underarbete{node.item.endDate?` · deadline ${node.item.endDate}`:''}</small>
+    </div>
+    <div className={`treemap-children ${depth%2===0?'children-row':'children-column'}`}>{node.children.map((child:any)=>renderTreemapNode(child,depth+1))}</div>
+   </div>;
+  }
+  return <div className="treemap-node treemap-leaf" key={node.item.seq} style={{flexGrow:node.total,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.own} dagar`}>
+   <div className={`treemap-self ${priorityClass(node.item.priority)}`} style={ownStyle} onClick={()=>openGanttItem(node.item)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGanttItem(node.item);}}}>
     <span className="treemap-title">{node.item.title||`Sakfråga ${node.item.seq}`}</span><span className="treemap-meta">{node.item.seq} · {node.own} d{node.item.startDate||node.item.endDate?'':' · uppskattad'}</span>
    </div>
-   {node.children.length>0&&<div className="treemap-children" style={{flexGrow:node.children.reduce((s:number,c:any)=>s+c.total,0),flexBasis:0}}>{node.children.map((child:any)=>renderTreemapNode(child,depth+1))}</div>}
   </div>;
  };
+
 
  return <div className="app-shell">
   <header className="topbar"><div className="brand"><div className="brand-icon"><GitBranch size={20}/></div><div><strong>Treetanix</strong><span>Projektutforskaren</span></div></div><div className="toolbar"><button className="secondary" onClick={()=>inputRef.current?.click()}><FolderOpen size={16}/> Öppna Excel</button><input ref={inputRef} type="file" accept=".xlsx,.xls" hidden onChange={e=>{const f=e.target.files?.[0];if(f)openFile(f);e.currentTarget.value='';}}/><button className="secondary" onClick={()=>{setNewProjectName("");setProjectPrompt(true);}}><Plus size={16}/> Nytt projekt</button><button className="secondary" onClick={requestCloseProject} disabled={!loaded}><X size={15}/> Stäng projekt</button><button className="primary" onClick={save} disabled={!loaded}><Save size={16}/> Spara Excel{dirty?' *':''}</button></div></header>
@@ -246,14 +268,14 @@ function App(){
         <div className="gantt-header-row"><div className="gantt-label-head">Sakfråga</div><div className="gantt-months" style={{gridTemplateColumns:`repeat(${ganttMonths.length}, minmax(104px, 1fr))`}}>{ganttMonths.map(m=><div className="gantt-month" key={monthKey(m)}>{m.toLocaleDateString('sv-SE',{month:'short',year:'numeric',timeZone:'UTC'})}</div>)}</div></div>
         {roots.length?roots.map(root=><div className="gantt-group" key={root.seq}>{ganttRowsFor(root).map(({item,depth,isRoot})=>{const geometry=ganttGeometry(item);const startText=item.startDate?new Date(`${item.startDate}T00:00:00`).toLocaleDateString('sv-SE'):'—';const endText=item.endDate?new Date(`${item.endDate}T00:00:00`).toLocaleDateString('sv-SE'):'—';return <div className={isRoot?'gantt-row gantt-root-row':'gantt-row'} key={item.seq}>
           <button className="gantt-label" onClick={()=>openGanttItem(item)} style={{paddingLeft:`${12+depth*18}px`}} title={`${item.seq} · ${item.title}`}><span className="gantt-label-title">{item.title||`Sakfråga ${item.seq}`}</span><span className="gantt-label-meta"><i className={`priority-dot ${priorityClass(item.priority)}`}/>{item.seq}<span>{item.startDate||item.endDate?`${startText} – ${endText}`:'Ej schemalagd'}</span></span></button>
-          <div className="gantt-track" style={{gridTemplateColumns:`repeat(${ganttMonths.length}, minmax(104px, 1fr))`}}>{ganttMonths.map(m=><span className="gantt-month-cell" key={monthKey(m)}></span>)}{geometry&&<button className={`gantt-bar ${priorityClass(item.priority)} ${geometry.milestone?'milestone':''} ${geometry.invalid?'invalid':''}`} style={{left:`${Math.max(0,geometry.left)}%`,width:geometry.milestone?'0px':`${Math.max(geometry.width,0.35)}%`}} title={`${item.title}
+          <div className="gantt-track" style={{gridTemplateColumns:`repeat(${ganttMonths.length}, minmax(104px, 1fr))`}}>{ganttMonths.map(m=><span className="gantt-month-cell" key={monthKey(m)}></span>)}{geometry&&<button className={`gantt-bar ${priorityClass(item.priority)} ${geometry.milestone?'milestone':''} ${geometry.invalid?'invalid':''}`} style={{left:`${Math.max(0,geometry.left)}%`,width:geometry.milestone?'0px':`${Math.max(geometry.width,0.35)}%`,...(validColor(item.color)?{backgroundColor:validColor(item.color),borderColor:validColor(item.color),color:colorText(validColor(item.color))}:{})}} title={`${item.title}
 Start: ${item.startDate||'ej angivet'}
 Slut: ${item.endDate||'ej angivet'}`} onClick={()=>{if(!suppressGanttClickRef.current)openGanttItem(item);}} onPointerDown={e=>beginGanttDrag(e,item,'move')}>{!geometry.milestone&&<><span className="gantt-bar-label">{item.title}</span><span className="gantt-handle gantt-handle-start" title="Dra för att ändra startdatum" onPointerDown={e=>beginGanttDrag(e,item,'start')}/><span className="gantt-handle gantt-handle-end" title="Dra för att ändra slutdatum" onPointerDown={e=>beginGanttDrag(e,item,'end')}/></>}</button>}</div>
         </div>;})}</div>):<div className="empty-state">Inga rotobjekt att visa i tidsplanen.</div>}
       </div></div>
     </>:<>
-      <div className="section-title"><div><h2>Tidsfördelning i hierarkin</h2><p>Blockens yta visar tidsåtgången. Underarbete räknas in i överordnade block, och varje sakfrågas egen tid visas som en separat del.</p></div><div className="legend"><span><i className="priority-dot critical"/> Kritisk</span><span><i className="priority-dot high"/> Hög</span><span><i className="priority-dot medium"/> Medel</span><span><i className="priority-dot low"/> Låg</span><span><i className="priority-dot dormant"/> Vilande</span></div></div>
-      <div className="treemap-explainer">Tidsåtgång beräknas som antal kalenderdagar mellan start- och slutdatum (inklusive båda dagarna). Saknas datum får objektet minsta tidsåtgången bland sina syskon; om ingen har datum används 1 dag. Klicka på ett block för att öppna sakfrågan.</div>
+      <div className="section-title"><div><h2>Tidsfördelning i hierarkin</h2><p>Blockens yta baseras på tidsåtgången i löven. Föräldrar fungerar som behållare för sina barn, så deras datum räknas inte en gång till.</p></div><div className="legend"><span><i className="priority-dot critical"/> Kritisk</span><span><i className="priority-dot high"/> Hög</span><span><i className="priority-dot medium"/> Medel</span><span><i className="priority-dot low"/> Låg</span><span><i className="priority-dot dormant"/> Vilande</span></div></div>
+      <div className="treemap-explainer">Tidsåtgång beräknas som kalenderdagar mellan start- och slutdatum (inklusive båda dagarna). Endast löv bidrar till blockens yta: en förälders datum räknas inte ovanpå barnens tid. Saknas datum på ett löv används minsta angivna tidsåtgång bland syskonen, annars 1 dag. Klicka på ett block eller grenrubrik för att öppna sakfrågan.</div>
       {treemapModel.length?<div className="treemap-root-grid">{treemapModel.map((node:any)=>renderTreemapNode(node,0))}</div>:<div className="empty-state">Inga sakfrågor att visa i treemapen.</div>}
     </>}
     {(orphaned.length>0||cycleCount>0)&&<div className="alert subtle"><AlertTriangle size={16}/>{orphaned.length} objekt har ett förälders sekvensnummer som inte finns i listan. {cycleCount>0?`${cycleCount} självrefererande relationer hittades.`:''} Dessa visas inte i trädet förrän relationerna rättats.</div>}
@@ -279,13 +301,21 @@ Slut: ${item.endDate||'ej angivet'}`} onClick={()=>{if(!suppressGanttClickRef.cu
    <label className="form-field">Slutdatum<input type="date" value={draft.endDate||''} onChange={e=>setDraft(d=>d?{...d,endDate:e.target.value,fields:{...d.fields,Slutdatum:e.target.value}}:d)}/></label>
    <label className="form-field">Delansvariga<input value={draft.deputyOwners} onChange={e=>setDraft(d=>d?{...d,deputyOwners:e.target.value}:d)} placeholder="En eller flera personer/grupper"/></label>
    <label className="form-field">Värdeintervall<input value={draft.fields[frequencyHeader]||''} onChange={e=>setDraft(d=>d?{...d,fields:{...d.fields,[frequencyHeader]:e.target.value}}:d)}/></label>
+   <label className="form-field color-picker-field">Egen färg
+    <span className="color-picker-control">
+     <input type="color" aria-label="Välj färg" value={validColor(draft.color)||'#94a3b8'} onChange={e=>setDraft(d=>d?{...d,color:e.target.value,fields:{...d.fields,Färg:e.target.value}}:d)}/>
+     <span>{validColor(draft.color)||'Prioritetsfärg används'}</span>
+     <button type="button" className="text-button" onClick={()=>setDraft(d=>d?{...d,color:'',fields:{...d.fields,Färg:''}}:d)}>Återställ</button>
+    </span>
+    <small>Den valda färgen används i Gantt och Treemap. Tom färg innebär att prioritetsfärgen används.</small>
+   </label>
    <label className="form-field">Prioritet<select value={draft.priority||'Medel'} onChange={e=>setDraft(d=>d?{...d,priority:e.target.value}:d)}><option>Kritisk</option><option>Hög</option><option>Medel</option><option>Låg</option><option>Vilande</option></select></label>
    <label className="form-field">Status<input value={draft.status} onChange={e=>setDraft(d=>d?{...d,status:e.target.value}:d)}/></label>
    <label className="form-field">Taggar (separera med semikolon)<input value={draft.tags} onChange={e=>setDraft(d=>d?{...d,tags:e.target.value}:d)}/></label>
    <div className="form-field full-field related-links-field"><span>Relaterade sakfrågeträd</span>{relatedSlots(draft.relatedSeq).map((relatedSeq,index)=>{const currentLinks=splitRelated(draft.relatedSeq);const options=allowedRelated(draft).filter(x=>!currentLinks.includes(x.seq)||x.seq===relatedSeq);return <div className="related-link-row" key={`related-${index}`}><select aria-label={`Relaterat sakfrågeträd ${index+1}`} value={relatedSeq} onChange={e=>setDraft(d=>{if(!d)return d;const links=relatedSlots(d.relatedSeq);links[index]=e.target.value;return {...d,relatedSeq:joinRelatedSlots(links)};})}><option value="">Välj sakfråga…</option>{relatedSeq&&!options.some(x=>x.seq===relatedSeq)&&itemMap.has(relatedSeq)&&<option value={relatedSeq} disabled>{relatedSeq} · Ogiltig befintlig koppling (förfader)</option>}{options.map(x=><option key={x.seq} value={x.seq}>{x.seq} · {x.title}</option>)}</select>{index>0&&<button className="icon-button related-remove" type="button" title="Ta bort koppling" aria-label="Ta bort koppling" onClick={()=>setDraft(d=>d?{...d,relatedSeq:joinRelatedSlots(relatedSlots(d.relatedSeq).filter((_,i)=>i!==index))}:d)}><X size={16}/></button>}</div>;})}<div className="related-add-row"><button className="secondary compact" type="button" onClick={()=>setDraft(d=>d?{...d,relatedSeq:joinRelatedSlots([...relatedSlots(d.relatedSeq),''])}:d)}><Plus size={14}/> Lägg till relaterat träd</button></div><small>Du kan koppla flera träd. Förfäder i samma gren kan inte väljas. Kopplingarna visas i detaljvyn och påverkar inte huvudhierarkin eller sökningen.</small></div>
    <label className="form-field full-field">Beskrivning<textarea rows={4} value={draft.description} onChange={e=>setDraft(d=>d?{...d,description:e.target.value}:d)}/></label>
    <label className="form-field full-field">Kommentar<textarea rows={3} value={draft.comment} onChange={e=>setDraft(d=>d?{...d,comment:e.target.value}:d)}/></label>
-   {data.headers.filter(h=>!['sekvensnummer','förälders sekvensnummer','sakfråga','beskrivning sakfråga','beskrivning','kommentar','prio','status','sakområde','huvudansvarig','delansvariga','taggar','relaterat sekvensnummer','värdeintervall','startdatum','slutdatum'].includes(h.toLocaleLowerCase('sv'))&&!h.toLocaleLowerCase('sv').includes('relaterat sekvensnummer')).map(h=><label className="form-field full-field" key={h}>{h}<textarea rows={h.toLocaleLowerCase('sv').includes('ståndpunkt')?4:2} value={draft.fields[h]||''} onChange={e=>setDraft(d=>d?{...d,fields:{...d.fields,[h]:e.target.value}}:d)}/></label>)}
+   {data.headers.filter(h=>!['sekvensnummer','förälders sekvensnummer','sakfråga','beskrivning sakfråga','beskrivning','kommentar','prio','status','sakområde','huvudansvarig','delansvariga','taggar','relaterat sekvensnummer','värdeintervall','startdatum','slutdatum','färg'].includes(h.toLocaleLowerCase('sv'))&&!h.toLocaleLowerCase('sv').includes('relaterat sekvensnummer')).map(h=><label className="form-field full-field" key={h}>{h}<textarea rows={h.toLocaleLowerCase('sv').includes('ståndpunkt')?4:2} value={draft.fields[h]||''} onChange={e=>setDraft(d=>d?{...d,fields:{...d.fields,[h]:e.target.value}}:d)}/></label>)}
    <div className="custom-field-action"><button className="secondary" type="button" onClick={()=>setFieldPrompt(true)}><Plus size={15}/> Lägg till sakfrågefält</button><small>Nya fält läggs till för samtliga sakfrågor i projektet.</small></div>
    <div className="form-actions"><button className="secondary" onClick={()=>{setEdit(false);setDraft(null);}}>Avbryt</button><button className="primary" onClick={()=>updateItem(draft)}>Spara ändringar</button></div>
   </div></section></div>}

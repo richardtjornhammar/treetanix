@@ -51,6 +51,7 @@ export function parseWorkbook(buffer:ArrayBuffer): WorkbookData {
   // Standardiserade planeringsfält finns även i äldre arbetsböcker; tomma värden är bakåtkompatibla.
   if (!headers.some(h => key(h) === key('Startdatum'))) headers.push('Startdatum');
   if (!headers.some(h => key(h) === key('Slutdatum'))) headers.push('Slutdatum');
+  if (!headers.some(h => key(h) === key('Färg'))) headers.push('Färg');
   // En separat generell beskrivningskolumn blir Kommentar när arbetsboken redan har en sakfrågebeskrivning.
   const specificDescription=headers.findIndex(h=>key(h)==='beskrivningsakfråga');
   const genericDescriptions=headers.map((h,i)=>key(h)==='beskrivning'?i:-1).filter(i=>i>=0);
@@ -70,10 +71,11 @@ export function parseWorkbook(buffer:ArrayBuffer): WorkbookData {
   const relatedI = find(headers,'relaterat sekvensnummer','relaterad sakfråga');
   const startI = findExact(headers,'startdatum');
   const endI = findExact(headers,'slutdatum');
+  const colorI = findExact(headers,'färg');
   const rawItems:WorkItem[] = matrix.slice(1).filter(r=>cell(r,seqI)).map(r=>{
     const fields:Record<string,string>={};
     headers.forEach((h,i)=>{if(h) fields[h]=clean(r[i]);});
-    return {seq:cell(r,seqI),parent:cell(r,parentI),title:cell(r,titleI)||`Sakfråga ${cell(r,seqI)}`,description:cell(r,descI),priority:cell(r,prioI)||'Medel',status:cell(r,statusI),area:cell(r,areaI),owner:cell(r,ownerI),deputyOwners:cell(r,deputyI),tags:cell(r,tagsI),comment:cell(r,commentI),relatedSeq:cell(r,relatedI),startDate:dateCell(r,startI),endDate:dateCell(r,endI),fields};
+    return {seq:cell(r,seqI),parent:cell(r,parentI),title:cell(r,titleI)||`Sakfråga ${cell(r,seqI)}`,description:cell(r,descI),priority:cell(r,prioI)||'Medel',status:cell(r,statusI),area:cell(r,areaI),owner:cell(r,ownerI),deputyOwners:cell(r,deputyI),tags:cell(r,tagsI),comment:cell(r,commentI),relatedSeq:cell(r,relatedI),startDate:dateCell(r,startI),endDate:dateCell(r,endI),color:cell(r,colorI),fields};
   });
 
   // Normalisera sekvensnummer till första heltalet, säkerställ unikhet och mappa om relationer.
@@ -131,8 +133,8 @@ export function makeWorkbook(data:WorkbookData):ArrayBuffer {
   const wb=XLSX.utils.book_new();
   const headers=[...data.headers];
   const ensure=(name:string)=>{if(!headers.some(h=>h.toLocaleLowerCase('sv')===name.toLocaleLowerCase('sv')))headers.push(name);};
-  ensure('Förälders sekvensnummer'); ensure('Kommentar'); ensure('Taggar'); ensure('Delansvariga'); ensure('Relaterat sekvensnummer'); ensure('Startdatum'); ensure('Slutdatum');
-  const seqI=find(headers,'sekvensnummer'),parentI=find(headers,'förälders sekvensnummer'),titleI=find(headers,'sakfråga'),descI=find(headers,'beskrivning'),prioI=find(headers,'prio'),statusI=find(headers,'status'),areaI=find(headers,'sakområde'),ownerI=find(headers,'huvudansvarig'),deputyI=find(headers,'delansvariga'),tagsI=find(headers,'taggar'),relatedI=find(headers,'relaterat sekvensnummer','relaterad sakfråga'),startI=findExact(headers,'startdatum'),endI=findExact(headers,'slutdatum');
+  ensure('Förälders sekvensnummer'); ensure('Kommentar'); ensure('Taggar'); ensure('Delansvariga'); ensure('Relaterat sekvensnummer'); ensure('Startdatum'); ensure('Slutdatum'); ensure('Färg');
+  const seqI=find(headers,'sekvensnummer'),parentI=find(headers,'förälders sekvensnummer'),titleI=find(headers,'sakfråga'),descI=find(headers,'beskrivning'),prioI=find(headers,'prio'),statusI=find(headers,'status'),areaI=find(headers,'sakområde'),ownerI=find(headers,'huvudansvarig'),deputyI=find(headers,'delansvariga'),tagsI=find(headers,'taggar'),relatedI=find(headers,'relaterat sekvensnummer','relaterad sakfråga'),startI=findExact(headers,'startdatum'),endI=findExact(headers,'slutdatum'),colorI=findExact(headers,'färg');
   const rows:unknown[][]=[headers];
   data.items.forEach(item=>{
     const r:unknown[]=headers.map(h=>item.fields[h]??'');
@@ -149,6 +151,7 @@ export function makeWorkbook(data:WorkbookData):ArrayBuffer {
     if(relatedI>=0)r[relatedI]=item.relatedSeq;
     if(startI>=0)r[startI]=item.startDate?excelDateValue(item.startDate):'';
     if(endI>=0)r[endI]=item.endDate?excelDateValue(item.endDate):'';
+    if(colorI>=0)r[colorI]=item.color||'';
     rows.push(r);
   });
   const firstSheetName=(data.projectName||MAIN).slice(0,31) || MAIN;
