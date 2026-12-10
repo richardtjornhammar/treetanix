@@ -353,7 +353,7 @@
 
 /* Hierarchical time treemap */
 .treemap-explainer{font-size:11px;line-height:1.55;color:#718096;margin:-2px 0 14px;padding:10px 12px;border:1px solid #e6eaf0;border-radius:8px;background:#f8fafc}
-.treemap-root-grid{display:flex;flex-direction:column;gap:10px;min-height:360px}
+.treemap-root-grid{display:flex;flex-direction:column;gap:10px;min-height:360px}.treemap-root-row{display:flex;min-width:0;width:100%}.treemap-root-row>.treemap-node{flex:1 1 auto;min-height:100%}
 .treemap-node{display:flex;min-width:0;min-height:110px;gap:3px;padding:3px;border:1px solid #dfe6ef;border-radius:9px;background:#fff;overflow:hidden}
 .treemap-node.treemap-horizontal{flex-direction:row}
 .treemap-node.treemap-vertical{flex-direction:column}

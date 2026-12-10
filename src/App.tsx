@@ -220,10 +220,15 @@ function App(){
    const next=new Set(seen);next.add(item.seq);
    const kids=(byParent.get(item.seq)||[]).map(child=>build(child,depth+1,next)).filter(Boolean);
    const own=duration.get(item.seq)||1;
+   // Compress leaf durations for visual area allocation. Keep actual days
+   // separately for labels/tooltips so the transformation does not hide data.
+   const areaWeight=Math.max(0.30,Math.log10(1+own));
    // A parent with children is a container; its dates may express a deadline,
-   // but are not added as extra work on top of its children's time.
-   const total=kids.length?kids.reduce((sum:number,child:any)=>sum+child.total,0):own;
-   return {item,depth,own,total,children:kids};
+   // but are not added as extra work on top of the children's time.
+   const totalDays=kids.length?kids.reduce((sum:number,child:any)=>sum+child.totalDays,0):own;
+   const areaTotal=kids.length?kids.reduce((sum:number,child:any)=>sum+child.areaTotal,0):areaWeight;
+   const maxDepth=kids.length?1+Math.max(...kids.map((child:any)=>child.maxDepth)):0;
+   return {item,depth,own,totalDays,areaWeight,areaTotal,maxDepth,children:kids};
   };
   return (byParent.get('')||[]).map(root=>build(root,0,new Set())).filter(Boolean);
  },[data.items]);
@@ -231,14 +236,14 @@ function App(){
   const custom=validColor(node.item.color);
   const ownStyle=custom?{backgroundColor:custom,color:colorText(custom)}:{};
   if(node.children.length){
-   return <div className={`treemap-node treemap-branch ${depth%2===0?'treemap-horizontal':'treemap-vertical'}`} key={node.item.seq} style={{flexGrow:node.total,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.total} dagar summerat från löven`}>
+   return <div className={`treemap-node treemap-branch ${depth%2===0?'treemap-horizontal':'treemap-vertical'}`} key={node.item.seq} style={{flexGrow:node.areaTotal,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.totalDays} dagar summerat från löven`}>
     <div className="treemap-branch-label" style={ownStyle} onClick={()=>openGanttItem(node.item)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGanttItem(node.item);}}}>
      <span>{node.item.title||`Sakfråga ${node.item.seq}`}</span><small>{node.item.seq} · {node.total} d i underarbete{node.item.endDate?` · deadline ${node.item.endDate}`:''}</small>
     </div>
     <div className={`treemap-children ${depth%2===0?'children-row':'children-column'}`}>{node.children.map((child:any)=>renderTreemapNode(child,depth+1))}</div>
    </div>;
   }
-  return <div className="treemap-node treemap-leaf" key={node.item.seq} style={{flexGrow:node.total,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.own} dagar`}>
+  return <div className="treemap-node treemap-leaf" key={node.item.seq} style={{flexGrow:node.areaWeight,flexBasis:0}} title={`${node.item.title||node.item.seq} · ${node.own} dagar`}>
    <div className={`treemap-self ${priorityClass(node.item.priority)}`} style={ownStyle} onClick={()=>openGanttItem(node.item)} role="button" tabIndex={0} onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();openGanttItem(node.item);}}}>
     <span className="treemap-title">{node.item.title||`Sakfråga ${node.item.seq}`}</span><span className="treemap-meta">{node.item.seq} · {node.own} d{node.item.startDate||node.item.endDate?'':' · uppskattad'}</span>
    </div>
@@ -275,8 +280,8 @@ Slut: ${item.endDate||'ej angivet'}`} onClick={()=>{if(!suppressGanttClickRef.cu
       </div></div>
     </>:<>
       <div className="section-title"><div><h2>Tidsfördelning i hierarkin</h2><p>Blockens yta baseras på tidsåtgången i löven. Föräldrar fungerar som behållare för sina barn, så deras datum räknas inte en gång till.</p></div><div className="legend"><span><i className="priority-dot critical"/> Kritisk</span><span><i className="priority-dot high"/> Hög</span><span><i className="priority-dot medium"/> Medel</span><span><i className="priority-dot low"/> Låg</span><span><i className="priority-dot dormant"/> Vilande</span></div></div>
-      <div className="treemap-explainer">Tidsåtgång beräknas som kalenderdagar mellan start- och slutdatum (inklusive båda dagarna). Endast löv bidrar till blockens yta: en förälders datum räknas inte ovanpå barnens tid. Saknas datum på ett löv används minsta angivna tidsåtgång bland syskonen, annars 1 dag. Klicka på ett block eller grenrubrik för att öppna sakfrågan.</div>
-      {treemapModel.length?<div className="treemap-root-grid">{treemapModel.map((node:any)=>renderTreemapNode(node,0))}</div>:<div className="empty-state">Inga sakfrågor att visa i treemapen.</div>}
+      <div className="treemap-explainer">Tidsåtgång beräknas som kalenderdagar mellan start- och slutdatum (inklusive båda dagarna). Ytan använder logaritmisk skalning, log10(1 + dagar), med en liten miniminivå för att korta aktiviteter inte ska försvinna. Långa aktiviteter får fortfarande större yta, men skillnaderna komprimeras. Etiketter och verktygstips visar alltid faktiska kalenderdagar. Endast löv bidrar till blockens yta: en förälders datum räknas inte ovanpå barnens tid. Saknas datum på ett löv används minsta angivna tidsåtgång bland syskonen, annars 1 dag. Klicka på ett block eller grenrubrik för att öppna sakfrågan.</div>
+      {treemapModel.length?<div className="treemap-root-grid">{treemapModel.map((node:any)=><div className="treemap-root-row" key={node.item.seq} style={{minHeight:`${Math.max(230,190+node.maxDepth*125)}px`}}>{renderTreemapNode(node,0)}</div>)}</div>:<div className="empty-state">Inga sakfrågor att visa i treemapen.</div>}
     </>}
     {(orphaned.length>0||cycleCount>0)&&<div className="alert subtle"><AlertTriangle size={16}/>{orphaned.length} objekt har ett förälders sekvensnummer som inte finns i listan. {cycleCount>0?`${cycleCount} självrefererande relationer hittades.`:''} Dessa visas inte i trädet förrän relationerna rättats.</div>}
    </section>}
