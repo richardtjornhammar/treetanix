@@ -46,7 +46,7 @@ npm install treetanix
 ```
 eller för att installera senaste tillgängliga versionen eller
 ```
-npm install treetanix@2.0.0
+npm install treetanix@1.0.0
 ```
 för att installera en specifik version från npm.
 
@@ -78,7 +78,7 @@ npx exec treetanix
 - Kort visar titel, sekvensnummer, prioritet och status.
 - Sökningen omfattar arbetsobjektens fält och uppdateringstext.
 - Välj ett kort för att öppna detaljpanelen med hela underträdet och uppdateringar.
-- Växla mellan flikarna **Hierarki**, **Gantt** eller **treemap** ovanför arbetsytan.
+- Växla mellan flikarna **Hierarki** och **Gantt** ovanför arbetsytan.
 - Startdatum och slutdatum anges i sakfrågans redigeringspanel. Ett datum ger en milstolpe; två datum ger ett tidsblock.
 - I Gantt-vyn visas varje rotnod som en egen grupp. Underliggande sakfrågor sorteras efter datum inom gruppen, med indrag som visar hierarkiskt djup.
 
