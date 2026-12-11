@@ -386,3 +386,42 @@
 .treemap-children>.treemap-node{flex:1 1 0;min-width:0;min-height:0}
 .treemap-leaf{display:flex;min-width:0;min-height:85px;padding:2px;border:1px solid #dfe6ef;border-radius:7px;overflow:hidden}
 .treemap-leaf>.treemap-self{display:flex;flex:1 1 0;min-width:0;min-height:0}
+
+
+/* Personöversikt 2.3.0 */
+.people-heading{align-items:center}
+.people-toolbar{display:flex;align-items:center;gap:14px;margin:-5px 0 17px}
+.people-toolbar .searchbox{max-width:520px;height:38px}
+.people-toolbar>span{font-size:11px;color:#8995a6;white-space:nowrap}
+.people-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px}
+.person-card{min-width:0;border:1px solid #e6eaf0;border-radius:11px;padding:16px;background:#fff;box-shadow:0 1px 3px #1c2c4208}
+.person-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:13px;border-bottom:1px solid #edf0f4;position:relative}.person-card-head>.icon-button{position:absolute;right:0;top:0}
+.person-identity{display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0;flex:1;padding:2px 20px 0}
+.person-avatar{width:58px;height:58px;flex:none;border-radius:50%;object-fit:cover;border:1px solid #e3e8ef;background:#f3f6fa}
+.person-avatar-placeholder{display:grid;place-items:center;color:#8392a6;background:#f1f4f8}
+.person-name-block{min-width:0;display:flex;flex-direction:column;align-items:center;text-align:center;gap:3px}
+.person-name-block h3{margin:0;color:#25344a;font:750 15px Manrope;overflow-wrap:anywhere}
+.person-name-block span{font-size:11px;color:#64748b}
+.person-name-block small{font-size:10px;color:#929eae;overflow-wrap:anywhere}
+.person-metrics{display:grid;grid-template-columns:1fr 1fr;gap:11px 16px;padding:14px 0;border-bottom:1px solid #edf0f4}
+.person-metric>div:first-child{display:flex;justify-content:space-between;align-items:baseline;gap:6px;margin-bottom:5px}
+.person-metric span{font-size:10px;color:#7b8798}
+.person-metric b{font-size:12px;color:#344258;font-variant-numeric:tabular-nums}
+.metric-track{height:5px;background:#edf1f5;border-radius:8px;overflow:hidden}
+.metric-track i{display:block;height:100%;border-radius:8px;background:#6c91c4}
+.person-lower{display:grid;grid-template-columns:1fr 1fr;gap:15px;padding-top:13px}
+.person-lower h4{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:#738197;margin:0 0 8px}
+.person-top-list{margin:0;padding-left:17px;color:#8b97a7}
+.person-top-list li{padding:0 0 6px 2px}
+.person-top-list button{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;background:none;padding:0;color:#3e5879;min-width:0;max-width:100%}
+.person-top-list button:hover span{text-decoration:underline}
+.person-top-list button span{font-size:10px;line-height:1.35;overflow-wrap:anywhere}
+.person-top-list button small{font-size:9px;color:#9aa5b4}
+.person-collaborators h4 span{display:inline-grid;place-items:center;min-width:17px;height:17px;padding:0 4px;border-radius:10px;background:#edf2f8;color:#526b8b;margin-left:4px}
+.collaborator-chips{display:flex;flex-wrap:wrap;gap:5px}
+.collaborator-chips button{border:1px solid #e2e8f0;border-radius:20px;padding:4px 8px;background:#f8fafc;color:#52647d;font-size:9px}
+.collaborator-chips button:hover{border-color:#9bb4d5;background:#f0f5fb}
+.person-lower .muted{font-size:10px;margin:0}
+.person-edit-panel{width:min(680px,96vw)}
+.person-edit-panel .full-field{grid-column:1/-1}
+@media(max-width:760px){.people-toolbar{align-items:stretch;flex-direction:column}.people-toolbar .searchbox{max-width:none}.people-grid{grid-template-columns:1fr}.person-metrics{grid-template-columns:1fr 1fr}.person-lower{grid-template-columns:1fr}.person-edit-panel .edit-form{grid-template-columns:1fr}.person-edit-panel .full-field{grid-column:auto}}

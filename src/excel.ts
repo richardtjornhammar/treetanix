@@ -124,8 +124,9 @@ export function parseWorkbook(buffer:ArrayBuffer): WorkbookData {
     const ps=wb.Sheets[PEOPLE];
     const pm=ps?XLSX.utils.sheet_to_json<unknown[]>(ps,{header:1,defval:''}):[];
     const ph=(pm[0]||[]).map(clean);
-    const pName=find(ph,'huvudansvarig','namn'),pArea=find(ph,'område'),pEmail=find(ph,'e-post','email');
-    const people:Person[]=pm.slice(1).filter(r=>cell(r,pName)).map(r=>({name:cell(r,pName),area:cell(r,pArea),email:cell(r,pEmail)}));
+    const pId=find(ph,'personid','id'),pName=find(ph,'namn','huvudansvarig'),pArea=find(ph,'område'),pEmail=find(ph,'e-post','email'),pContact=find(ph,'kontakt'),pImage=find(ph,'bildurl','bild url','bild'),pRole=find(ph,'roll','titel'),pOrg=find(ph,'organisation','enhet'),pPhone=find(ph,'telefon','mobil'),pNotes=find(ph,'kommentar','anteckning');
+    const slug=(v:string)=>v.toLocaleLowerCase('sv').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'person';
+    const people:Person[]=pm.slice(1).filter(r=>cell(r,pName)).map((r,i)=>({id:cell(r,pId)||`${slug(cell(r,pName))}-${i+1}`,name:cell(r,pName),area:cell(r,pArea),email:cell(r,pEmail),contact:cell(r,pContact)||cell(r,pEmail),imageUrl:cell(r,pImage),role:cell(r,pRole),organization:cell(r,pOrg),phone:cell(r,pPhone),notes:cell(r,pNotes)}));
     return {items,updates,people,headers,extraHeaders:headers,projectName};
 }
 
@@ -167,7 +168,7 @@ export function makeWorkbook(data:WorkbookData):ArrayBuffer {
   XLSX.utils.book_append_sheet(wb,mainSheet,firstSheetName);
   const urows=[['Sek.nr','Datum','Typ','Information','Författare'],...data.updates.map(u=>[u.seq,u.date,u.type,u.information,u.author])];
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(urows),UPDATES);
-  const prows=[['Huvudansvarig','Område','E-post'],...data.people.map(p=>[p.name,p.area,p.email])];
+  const prows=[['PersonID','Namn','Kontakt','BildURL','Roll','Organisation','Telefon','Område','E-post','Kommentar'],...data.people.map(p=>[p.id,p.name,p.contact||p.email,p.imageUrl,p.role,p.organization,p.phone,p.area,p.email,p.notes])];
   XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(prows),PEOPLE);
   return XLSX.write(wb,{bookType:'xlsx',type:'array'}) as ArrayBuffer;
 }
