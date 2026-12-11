@@ -46,7 +46,7 @@ npm install treetanix
 ```
 eller för att installera senaste tillgängliga versionen eller
 ```
-npm install treetanix@1.0.0
+npm install treetanix@0.9.9
 ```
 för att installera en specifik version från npm.
 
@@ -97,3 +97,9 @@ Vid export skrivs de tre bladen om. Excel-formatering, formler och makron bevara
 Vid import normaliseras vissa rubriker och exporteras med generella namn
 
 `Relaterat sekvensnummer` är en separat, icke-hierarkisk relation. Den ritas inte i trädet och används inte i sökning. En sakfråga kan länkas till en annan sakfråga, men inte till sig själv eller en förfader i den egna grenen. När sakfrågan öppnas visas även det relaterade projektträdet i detaljpanelen.
+
+## Version 2.3.0 – Personöversikt
+
+Den fjärde projektvyn, **Personer**, sammanställer huvudansvariga och delansvariga från sakfrågorna samt personer som finns i bladet `Ansvariga`. Varje personkort visar kontaktuppgifter, roll/organisation, antal huvud- och delansvar, planerade arbetsdagar (vardagar), unika samarbetspartner och de tre huvudfrågor som har störst planerad tidsåtgång.
+
+Personuppgifter kan redigeras eller läggas till direkt i vyn. `Ansvariga`-bladet skrivs vid export med kolumnerna `PersonID`, `Namn`, `Kontakt`, `BildURL`, `Roll`, `Organisation`, `Telefon`, `Område`, `E-post` och `Kommentar`. Äldre arbetsböcker med de tidigare kolumnerna `Huvudansvarig`, `Område` och `E-post` kan fortfarande läsas.

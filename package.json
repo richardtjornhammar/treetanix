@@ -1,6 +1,6 @@
 {
   "name": "treetanix",
-  "version": "2.2.2",
+  "version": "2.3.0",
   "description": "A hierarchical project management tool",
   "type": "module",
   "license": "Apache-2.0",
